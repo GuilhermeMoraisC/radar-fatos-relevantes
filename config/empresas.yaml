@@ -1,0 +1,42 @@
+# Empresas monitoradas.
+#
+# "busca" são trechos do nome da companhia como aparece na CVM (sem diferenciar
+# maiúsculas nem acentos). Todos os trechos precisam aparecer no nome.
+# Para conferir o nome exato, rode:  python -m radar buscar-empresa "cemig"
+# Se preferir, troque "busca" por "cnpj" (somente números) para casar pelo CNPJ.
+
+categorias:
+  # Categorias do IPE (CVM) que entram no radar
+  - Fato Relevante
+  - Comunicado ao Mercado
+  - Aviso aos Acionistas
+  - Dados Econômico-Financeiros
+
+# Categorias que sempre vão para o resumo, sem passar pela triagem
+sempre_resumir:
+  - Fato Relevante
+
+empresas:
+  # Bancos
+  - { ticker: ITUB4, setor: Bancos, busca: ["ITAU UNIBANCO HOLDING"] }
+  - { ticker: BBAS3, setor: Bancos, busca: ["BCO BRASIL"] }
+  - { ticker: BBDC4, setor: Bancos, busca: ["BCO BRADESCO"] }
+
+  # Energia
+  - { ticker: TAEE11, setor: Energia, busca: ["TRANSMISSORA ALIANCA"] }
+  - { ticker: CMIG4, setor: Energia, busca: ["ENERGETICA DE MINAS GERAIS"] }
+
+  # Telecomunicações
+  - { ticker: VIVT3, setor: Telecom, busca: ["TELEFONICA BRASIL"] }
+  - { ticker: TIMS3, setor: Telecom, busca: ["TIM S.A"] }
+
+  # Seguros
+  - { ticker: BBSE3, setor: Seguros, busca: ["BB SEGURIDADE"] }
+  - { ticker: CXSE3, setor: Seguros, busca: ["CAIXA SEGURIDADE"] }
+
+  # Saneamento
+  - { ticker: CSMG3, setor: Saneamento, busca: ["SANEAMENTO", "MINAS GERAIS"] }
+  - { ticker: SBSP3, setor: Saneamento, busca: ["SANEAMENTO BASICO", "SAO PAULO"] }
+
+  # Holdings
+  - { ticker: ITSA4, setor: Holdings, busca: ["ITAUSA"] }

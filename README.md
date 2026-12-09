@@ -1,2 +1,154 @@
-# radar-fatos-relevantes
-App voltado para análise de fatos relevantes
+# 📡 Radar de Fatos Relevantes
+
+Monitora os documentos que as companhias abertas entregam à **CVM** (fatos relevantes,
+comunicados ao mercado, avisos aos acionistas) e gera um relatório diário com resumos
+feitos por LLM, com os **proventos anunciados** (valor por ação, data-com, pagamento)
+e uma avaliação do impacto para o acionista.
+
+O projeto combina engenharia de LLMs e análise de investimentos. Ele usa uma
+**arquitetura de roteamento de modelos**: um modelo **local** (rodando na GPU, custo
+zero) faz a triagem, e só os documentos relevantes seguem para um modelo **na nuvem**
+(Claude), que faz o resumo estruturado.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A[Portal de Dados Abertos da CVM<br/>IPE do ano] --> B[Filtro<br/>empresas e categorias]
+    B --> C{Já processado?<br/>SQLite}
+    C -- sim --> X[ignora]
+    C -- não --> D[Baixa o PDF<br/>e extrai o texto]
+    D --> E{Fato Relevante?}
+    E -- sim --> G
+    E -- não --> F[Triagem<br/>modelo local · Ollama]
+    F -- burocracia --> H[(descartado)]
+    F -- relevante --> G[Resumo estruturado<br/>Claude · JSON Schema]
+    G --> I[(histórico)]
+    I --> J[Relatório Markdown<br/>por setor + tabela de proventos]
+```
+
+**Decisões de projeto**
+
+- **Provedores intercambiáveis.** Claude, Gemini e Ollama implementam a mesma interface
+  (`ProvedorLLM.gerar_json`). Qual modelo faz cada etapa é configuração (`.env`), não código.
+- **Saída estruturada e validada.** O Claude responde via *tool use* com `tool_choice`
+  forçado, então o resumo chega como JSON no formato do schema. Gemini e Ollama usam
+  `response_format=json_object`. Tudo passa por validação com **Pydantic** antes de ser salvo.
+- **Triagem barata, resumo caro.** Documentos de rotina (mudança de endereço, correção de
+  formulário) são descartados pelo modelo local antes de gastar tokens na nuvem. Fatos
+  relevantes pulam a triagem e vão direto para o resumo.
+- **Falha segura.** Se o modelo local estiver desligado, a triagem é pulada e o documento
+  segue para o resumo (na dúvida, não se perde informação). Documentos com erro são
+  tentados de novo na próxima execução.
+- **Idempotência.** O histórico em SQLite guarda o protocolo e a versão de cada documento,
+  então nada é resumido (nem cobrado) duas vezes. Reapresentações são reprocessadas.
+- **Contra alucinação.** O prompt proíbe inventar números e pede valores e datas copiados
+  do documento, e o relatório sempre traz o link para o original na CVM.
+- **Cache de prompt.** O prompt de sistema é marcado com `cache_control`, o que barateia
+  chamadas repetidas ao Claude.
+
+## Empresas monitoradas
+
+Configuradas em [`config/empresas.yaml`](config/empresas.yaml), por setor: bancos, energia,
+telecomunicações, seguros, saneamento e holdings. Para incluir uma empresa, descubra o nome
+exato dela na CVM:
+
+```bash
+python -m radar buscar-empresa "sanepar"
+```
+
+## Como rodar
+
+Requisitos: Python 3.10+ e, para a triagem local, o [Ollama](https://ollama.com).
+
+```bash
+git clone https://github.com/GuilhermeMoraisC/radar-fatos-relevantes
+cd radar-fatos-relevantes
+python -m venv .venv
+source .venv/bin/activate          # no Windows: .venv\Scripts\activate
+pip install -e ".[dev]"
+
+cp .env.example .env               # no Windows: copy .env.example .env
+# edite o .env e coloque sua ANTHROPIC_API_KEY
+
+ollama pull qwen2.5:7b             # modelo local da triagem
+```
+
+Uso:
+
+```bash
+# 1. Ver o que chegou nos últimos 7 dias, sem gastar nada com LLM
+python -m radar executar --dias 7 --seco
+
+# 2. Testar cada provedor
+python -m radar testar-llm --provedor ollama
+python -m radar testar-llm --provedor anthropic
+
+# 3. Rodar de verdade (comece com poucos documentos)
+python -m radar -v executar --dias 7 --limite 5
+
+# 4. Ver o relatório
+python -m radar relatorio --dias 7
+```
+
+Os relatórios ficam em `relatorios/AAAA-MM-DD.md` e o histórico em `data/radar.db`.
+
+Para trocar os provedores sem mexer no `.env`:
+
+```bash
+python -m radar executar --triagem nenhum --resumo gemini     # só Gemini, gratuito
+python -m radar executar --triagem ollama --resumo ollama     # 100% local
+```
+
+## Testes
+
+```bash
+pytest
+```
+
+Os testes usam provedores falsos, então rodam sem internet e sem chave de API. A CI no
+GitHub Actions roda a suíte a cada push.
+
+## Estrutura
+
+```
+radar/
+├── cli.py               # comandos: executar, relatorio, buscar-empresa, testar-llm
+├── cvm.py               # download e leitura do IPE (Dados Abertos CVM)
+├── documentos.py        # download do PDF e extração de texto
+├── pipeline.py          # orquestra triagem → resumo → histórico
+├── analise.py           # prompts de triagem e resumo
+├── modelos.py           # schemas JSON e validação Pydantic
+├── banco.py             # histórico em SQLite
+├── relatorio.py         # relatório em Markdown
+└── llm/
+    ├── base.py              # interface comum e contagem de tokens
+    ├── anthropic_provider.py# Claude (tool use)
+    ├── openai_compat.py     # Gemini e Ollama (API compatível com OpenAI)
+    └── fabrica.py           # escolhe o provedor pelo nome
+```
+
+## Resultados
+
+> Em construção: comparação de qualidade, custo e tempo entre Claude, Gemini e o modelo
+> local, medida sobre os mesmos documentos.
+
+## Próximos passos
+
+- [ ] Comparativo entre provedores (qualidade, custo e latência) sobre um conjunto fixo de documentos
+- [ ] Envio do relatório por e-mail ou Telegram
+- [ ] Agendamento diário (cron / Agendador de Tarefas do Windows / GitHub Actions)
+- [ ] OCR para PDFs escaneados
+- [ ] Incluir releases de resultado (ITR/DFP) e histórico de proventos por empresa
+- [ ] Painel web com o histórico
+
+## Aviso
+
+Projeto de estudo. Os resumos são gerados automaticamente a partir de documentos públicos
+da CVM e podem conter erros: confira sempre o documento original. Não é recomendação de
+investimento.
+
+---
+
+Feito por **Guilherme Morais Custódio**, Analista de Sistemas e estudante de ADS, com
+interesse em engenharia de LLMs e mercado de capitais.
