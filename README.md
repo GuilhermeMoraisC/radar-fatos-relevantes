@@ -70,6 +70,7 @@ pip install -e ".[dev]"
 
 cp .env.example .env               # no Windows: copy .env.example .env
 # edite o .env e coloque sua ANTHROPIC_API_KEY
+# (ou use o Gemini, que tem plano gratuito: veja "Rodar sem custo" abaixo)
 
 ollama pull qwen2.5:7b             # modelo local da triagem
 ```
@@ -83,6 +84,7 @@ python -m radar executar --dias 7 --seco
 # 2. Testar cada provedor
 python -m radar testar-llm --provedor ollama
 python -m radar testar-llm --provedor anthropic
+python -m radar testar-llm --provedor gemini
 
 # 3. Rodar de verdade (comece com poucos documentos)
 python -m radar -v executar --dias 7 --limite 5
@@ -99,6 +101,31 @@ Para trocar os provedores sem mexer no `.env`:
 python -m radar executar --triagem nenhum --resumo gemini     # só Gemini, gratuito
 python -m radar executar --triagem ollama --resumo ollama     # 100% local
 ```
+
+### Rodar sem custo
+
+A API da Anthropic é cobrada por token, à parte da assinatura do Claude. Para usar o
+projeto sem gastar nada, gere uma chave gratuita no [Google AI Studio](https://aistudio.google.com)
+e deixe o `.env` assim:
+
+```ini
+RADAR_PROVEDOR_TRIAGEM=nenhum      # ou ollama, se tiver o modelo local baixado
+RADAR_PROVEDOR_RESUMO=gemini
+GEMINI_API_KEY=sua-chave
+GEMINI_MODEL=gemini-flash-latest
+```
+
+`gemini-flash-latest` sempre aponta para o Flash mais recente. Para comparar provedores de
+forma reproduzível, fixe uma versão (ex.: `gemini-3.5-flash`).
+
+### Problemas comuns
+
+- **`Error code: 404` ao chamar o Gemini:** o modelo em `GEMINI_MODEL` foi aposentado pelo
+  Google (aconteceu com o `gemini-2.5-flash`). Troque por um modelo atual da
+  [lista oficial](https://ai.google.dev/gemini-api/docs/models). Os documentos com erro são
+  tentados de novo na próxima execução.
+- **Triagem sendo pulada:** o modelo do `OLLAMA_MODEL` não está baixado (`ollama list` mostra
+  os disponíveis) ou o Ollama está desligado. Nesse caso tudo vai direto para o resumo.
 
 ## Testes
 
