@@ -53,6 +53,8 @@ class ConfigRadar:
     empresas: list[Empresa]
     categorias: list[str]
     sempre_resumir: list[str]
+    # categoria -> tipos aceitos; categoria ausente aceita qualquer tipo
+    tipos: dict[str, list[str]] = field(default_factory=dict)
 
     def empresa_de(self, nome_companhia: str, cnpj_companhia: str) -> Empresa | None:
         for empresa in self.empresas:
@@ -63,6 +65,13 @@ class ConfigRadar:
     def categoria_monitorada(self, categoria: str) -> bool:
         alvo = normalizar(categoria)
         return any(normalizar(c) == alvo for c in self.categorias)
+
+    def tipo_monitorado(self, categoria: str, tipo: str) -> bool:
+        alvo = normalizar(categoria)
+        for cat, aceitos in self.tipos.items():
+            if normalizar(cat) == alvo:
+                return normalizar(tipo) in {normalizar(t) for t in aceitos}
+        return True
 
     def dispensa_triagem(self, categoria: str) -> bool:
         alvo = normalizar(categoria)
@@ -89,6 +98,7 @@ def carregar_config(caminho: Path = ARQUIVO_EMPRESAS) -> ConfigRadar:
         empresas=empresas,
         categorias=dados.get("categorias", ["Fato Relevante"]),
         sempre_resumir=dados.get("sempre_resumir", ["Fato Relevante"]),
+        tipos=dados.get("tipos") or {},
     )
 
 

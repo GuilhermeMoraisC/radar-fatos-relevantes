@@ -49,13 +49,22 @@ flowchart LR
 
 ## Empresas monitoradas
 
-Configuradas em [`config/empresas.yaml`](config/empresas.yaml), por setor: bancos, energia,
-telecomunicações, seguros, saneamento e holdings. Para incluir uma empresa, descubra o nome
-exato dela na CVM:
+São 35 empresas configuradas em [`config/empresas.yaml`](config/empresas.yaml), por setor:
+bancos, energia, petróleo e gás, mineração, telecomunicações, seguros, saneamento, papel e
+celulose, bebidas e holdings. Para incluir uma empresa, descubra o nome e o CNPJ dela na CVM:
 
 ```bash
 python -m radar buscar-empresa "sanepar"
 ```
+
+Prefira casar pelo `cnpj` em vez de `busca`: trechos de nome erram fácil. "TIM S.A" também casa
+com o "BANCO VOTORANTIM S.A.", "VALE" pega outras empresas com Vale no nome e "BCO BRASIL" não
+casa com nada, porque a CVM escreve "BANCO DO BRASIL".
+
+A chave `tipos` limita uma categoria a certos tipos de documento. Hoje, de "Dados
+Econômico-Financeiros" só entram os releases de resultados (`Press-release`). Balanços
+completos, relatórios de agente fiduciário e de rating ficam de fora. Isso derrubou o pior dia
+do ano de 132 para 27 documentos, o que mantém o radar folgado no plano gratuito do Gemini.
 
 ## Como rodar
 

@@ -44,6 +44,23 @@ def test_filtrar_documentos(zip_ipe, config):
     assert itau.versao == "2" and itau.link.endswith("v2")  # ficou a reapresentação
 
 
+
+def test_filtro_de_tipos_vale_so_para_a_categoria_listada(config):
+    config.tipos = {"Dados Economico-Financeiros": ["Press-release"]}
+    categoria = "Dados Econômico-Financeiros"
+    assert config.tipo_monitorado(categoria, "Press-release")
+    assert config.tipo_monitorado(categoria, "PRESS-RELEASE")
+    assert not config.tipo_monitorado(categoria, "Relatório de Agente Fiduciário")
+    # categoria sem filtro aceita qualquer tipo, inclusive vazio
+    assert config.tipo_monitorado("Fato Relevante", "")
+
+
+def test_filtrar_documentos_respeita_tipos(zip_ipe, config):
+    config.tipos = {"Comunicado ao Mercado": ["Press-release"]}
+    docs = cvm.filtrar_documentos(cvm.ler_ipe(zip_ipe), config, desde=date(2026, 12, 1))
+    # o comunicado 222 não tem tipo, então sai; fato relevante e aviso seguem
+    assert [d.protocolo for d in docs] == ["111", "333"]
+
 def test_buscar_empresas(zip_ipe):
     achadas = cvm.buscar_empresas(cvm.ler_ipe(zip_ipe), "cemig")
     assert achadas == [("CIA ENERGETICA DE MINAS GERAIS - CEMIG", "17.155.730/0001-64", "2453")]

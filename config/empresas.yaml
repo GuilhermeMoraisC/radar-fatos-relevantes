@@ -3,7 +3,7 @@
 # "busca" são trechos do nome da companhia como aparece na CVM (sem diferenciar
 # maiúsculas nem acentos). Todos os trechos precisam aparecer no nome.
 # Para conferir o nome exato, rode:  python -m radar buscar-empresa "cemig"
-# Se preferir, troque "busca" por "cnpj" (somente números) para casar pelo CNPJ.
+# Também dá para usar "cnpj" (somente números) no lugar de "busca" — é o mais seguro.
 
 categorias:
   # Categorias do IPE (CVM) que entram no radar
@@ -12,31 +12,73 @@ categorias:
   - Aviso aos Acionistas
   - Dados Econômico-Financeiros
 
+# Filtro opcional por tipo de documento dentro de uma categoria.
+# Categoria que não aparece aqui entra com qualquer tipo.
+tipos:
+  # Só os releases de resultados; ficam de fora balanços completos, relatórios de
+  # agente fiduciário, ratings etc. (o release já resume o trimestre)
+  Dados Econômico-Financeiros:
+    - Press-release
+
 # Categorias que sempre vão para o resumo, sem passar pela triagem
 sempre_resumir:
   - Fato Relevante
 
 empresas:
-  # Bancos
-  - { ticker: ITUB4, setor: Bancos, busca: ["ITAU UNIBANCO HOLDING"] }
-  - { ticker: BBAS3, setor: Bancos, busca: ["BCO BRASIL"] }
-  - { ticker: BBDC4, setor: Bancos, busca: ["BCO BRADESCO"] }
+  # Casamos pelo CNPJ: vários nomes têm "parentes" na CVM (subsidiárias, homônimos)
+  # que um trecho de nome capturaria por engano. O nome ao lado é só referência.
 
-  # Energia
-  - { ticker: TAEE11, setor: Energia, busca: ["TRANSMISSORA ALIANCA"] }
-  - { ticker: CMIG4, setor: Energia, busca: ["ENERGETICA DE MINAS GERAIS"] }
+  # Bancos
+  - { ticker: ITUB4, setor: Bancos, cnpj: "60872504000123" }   # ITAÚ UNIBANCO HOLDING S.A.
+  - { ticker: BBAS3, setor: Bancos, cnpj: "00000000000191" }   # BANCO DO BRASIL S.A.
+  - { ticker: BBDC4, setor: Bancos, cnpj: "60746948000112" }   # BANCO BRADESCO S.A. (BBDC3 e BBDC4)
+  - { ticker: SANB11, setor: Bancos, cnpj: "90400888000142" }  # BANCO SANTANDER (BRASIL) S.A.
+  - { ticker: BPAC11, setor: Bancos, cnpj: "30306294000145" }  # BANCO BTG PACTUAL S/A
+  - { ticker: ABCB4, setor: Bancos, cnpj: "28195667000106" }   # BANCO ABC BRASIL S/A
+  - { ticker: BMGB4, setor: Bancos, cnpj: "61186680000174" }   # BANCO BMG S/A
+  - { ticker: BRBI11, setor: Bancos, cnpj: "10739356000103" }  # BRBI BR PARTNERS S.A
+
+  # Energia elétrica
+  - { ticker: TAEE11, setor: Energia, cnpj: "07859971000130" }  # TRANSMISSORA ALIANÇA DE ENERGIA ELÉTRICA S.A.
+  - { ticker: CMIG4, setor: Energia, cnpj: "17155730000164" }   # CIA ENERG MINAS GERAIS - CEMIG
+  - { ticker: EGIE3, setor: Energia, cnpj: "02474103000119" }   # ENGIE BRASIL ENERGIA S.A.
+  - { ticker: CPFE3, setor: Energia, cnpj: "02429144000193" }   # CPFL ENERGIA SA
+  - { ticker: ISAE4, setor: Energia, cnpj: "02998611000104" }   # ISA ENERGIA BRASIL S.A.
+  - { ticker: AXIA3, setor: Energia, cnpj: "00001180000126" }   # AXIA ENERGIA S.A.
+  - { ticker: CPLE3, setor: Energia, cnpj: "76483817000120" }   # COMPANHIA PARANAENSE DE ENERGIA COPEL
+
+  # Petróleo, gás e combustíveis
+  - { ticker: PETR4, setor: Petróleo e Gás, cnpj: "33000167000101" }  # PETRÓLEO BRASILEIRO S.A. - PETROBRAS
+  - { ticker: PRIO3, setor: Petróleo e Gás, cnpj: "10629105000168" }  # PRIO S.A.
+  - { ticker: RECV3, setor: Petróleo e Gás, cnpj: "03342704000130" }  # PETRORECÔNCAVO S.A.
+  - { ticker: VBBR3, setor: Petróleo e Gás, cnpj: "34274233000102" }  # VIBRA ENERGIA S/A
+
+  # Mineração
+  - { ticker: VALE3, setor: Mineração, cnpj: "33592510000154" }  # VALE S.A.
+  - { ticker: CMIN3, setor: Mineração, cnpj: "08902291000115" }  # CSN MINERAÇÃO S.A.
 
   # Telecomunicações
-  - { ticker: VIVT3, setor: Telecom, busca: ["TELEFONICA BRASIL"] }
-  - { ticker: TIMS3, setor: Telecom, busca: ["TIM S.A"] }
+  - { ticker: VIVT3, setor: Telecom, cnpj: "02558157000162" }  # TELEFÔNICA BRASIL S.A.
+  - { ticker: TIMS3, setor: Telecom, cnpj: "02421421000111" }  # TIM S.A.
 
   # Seguros
-  - { ticker: BBSE3, setor: Seguros, busca: ["BB SEGURIDADE"] }
-  - { ticker: CXSE3, setor: Seguros, busca: ["CAIXA SEGURIDADE"] }
+  - { ticker: BBSE3, setor: Seguros, cnpj: "17344597000194" }  # BB SEGURIDADE PARTICIPAÇÕES S.A.
+  - { ticker: CXSE3, setor: Seguros, cnpj: "22543331000100" }  # CAIXA SEGURIDADE PARTICIPAÇÕES S.A.
+  - { ticker: PSSA3, setor: Seguros, cnpj: "02149205000169" }  # PORTO SEGURO SA
+  - { ticker: WIZC3, setor: Seguros, cnpj: "42278473000103" }  # WIZ CO PARTICIPAÇÕES E CORRETAGEM DE SEGUROS S.A.
 
   # Saneamento
-  - { ticker: CSMG3, setor: Saneamento, busca: ["SANEAMENTO", "MINAS GERAIS"] }
-  - { ticker: SBSP3, setor: Saneamento, busca: ["SANEAMENTO BASICO", "SAO PAULO"] }
+  - { ticker: CSMG3, setor: Saneamento, cnpj: "17281106000103" }   # COMPANHIA DE SANEAMENTO DE MINAS GERAIS
+  - { ticker: SBSP3, setor: Saneamento, cnpj: "43776517000180" }   # CIA SANEAMENTO BÁSICO ESTADO SÃO PAULO
+  - { ticker: SAPR11, setor: Saneamento, cnpj: "76484013000145" }  # CIA. DE SANEAMENTO DO PARANÁ - SANEPAR
+
+  # Papel e celulose
+  - { ticker: KLBN11, setor: Papel e Celulose, cnpj: "89637490000145" }  # KLABIN S.A.
+
+  # Bebidas
+  - { ticker: ABEV3, setor: Bebidas, cnpj: "07526557000100" }  # AMBEV S.A.
 
   # Holdings
-  - { ticker: ITSA4, setor: Holdings, busca: ["ITAUSA"] }
+  - { ticker: ITSA4, setor: Holdings, cnpj: "61532644000115" }  # ITAUSA S.A.
+  - { ticker: BRAP3, setor: Holdings, cnpj: "03847461000192" }  # BRADESPAR S/A
+  - { ticker: CSAN3, setor: Holdings, cnpj: "50746577000115" }  # COSAN S.A.

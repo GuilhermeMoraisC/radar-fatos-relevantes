@@ -117,10 +117,13 @@ def para_documento(linha: dict[str, str]) -> DocumentoCVM | None:
 def filtrar_documentos(
     linhas: list[dict[str, str]], config: ConfigRadar, desde: date
 ) -> list[DocumentoCVM]:
-    """Mantém só as empresas e categorias monitoradas, entregues a partir de `desde`."""
+    """Mantém só as empresas, categorias e tipos monitorados, entregues a partir de `desde`."""
     documentos: dict[str, DocumentoCVM] = {}
     for linha in linhas:
-        if not config.categoria_monitorada(linha.get("categoria", "")):
+        categoria = linha.get("categoria", "")
+        if not config.categoria_monitorada(categoria):
+            continue
+        if not config.tipo_monitorado(categoria, linha.get("tipo", "")):
             continue
         empresa = config.empresa_de(linha.get("nome_companhia", ""), linha.get("cnpj_companhia", ""))
         if empresa is None:
