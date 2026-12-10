@@ -95,6 +95,10 @@ def cmd_executar(args) -> int:
 
     caminho = salvar_relatorio(montar_relatorio(banco, desde))
     print(f"\nRelatório salvo em {caminho}")
+    # 0 = tudo certo | 1 = algum documento falhou | 2 = falhou tudo (provável problema no provedor)
+    if resultado.falhou_tudo:
+        print("Nenhum documento foi processado: verifique a chave e o modelo do provedor.", file=sys.stderr)
+        return 2
     return 0 if resultado.erros == 0 else 1
 
 

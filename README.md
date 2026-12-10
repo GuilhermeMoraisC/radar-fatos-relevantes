@@ -127,6 +127,30 @@ forma reproduzível, fixe uma versão (ex.: `gemini-3.5-flash`).
 - **Triagem sendo pulada:** o modelo do `OLLAMA_MODEL` não está baixado (`ollama list` mostra
   os disponíveis) ou o Ollama está desligado. Nesse caso tudo vai direto para o resumo.
 
+## Execução diária (GitHub Actions)
+
+O workflow [`radar-diario.yml`](.github/workflows/radar-diario.yml) roda o radar de segunda
+a sexta às 19h (horário de Brasília), com o Gemini no resumo e sem triagem (o runner não
+tem Ollama). Ele olha os últimos 3 dias, então fim de semana e execuções perdidas são
+cobertos, e o histórico evita resumir o mesmo documento duas vezes.
+
+Para ativar:
+
+1. No GitHub, vá em **Settings → Secrets and variables → Actions** e crie o secret
+   `GEMINI_API_KEY` com a sua chave.
+2. (Opcional) Na aba **Variables**, crie `GEMINI_MODEL` para fixar um modelo. O padrão é
+   `gemini-flash-latest`.
+3. Na aba **Actions**, abra "radar diário" e clique em **Run workflow** para testar.
+
+O histórico (`data/radar.db`) e os relatórios ficam no branch **`dados`**, criado na primeira
+execução. O relatório do dia também aparece na página de cada execução. Se algum documento
+falhar, a execução mostra um aviso e o documento é tentado de novo no dia seguinte. Se a
+configuração estiver errada ou **todos** os documentos falharem (chave ausente ou inválida,
+modelo aposentado, cota estourada), a execução fica vermelha e o GitHub avisa por e-mail.
+
+Códigos de saída de `python -m radar executar`: **0** tudo certo, **1** algum documento
+falhou, **2** configuração inválida ou nenhum documento processado com sucesso.
+
 ## Testes
 
 ```bash
@@ -164,7 +188,7 @@ radar/
 
 - [ ] Comparativo entre provedores (qualidade, custo e latência) sobre um conjunto fixo de documentos
 - [ ] Envio do relatório por e-mail ou Telegram
-- [ ] Agendamento diário (cron / Agendador de Tarefas do Windows / GitHub Actions)
+- [x] Agendamento diário (GitHub Actions)
 - [ ] OCR para PDFs escaneados
 - [ ] Incluir releases de resultado (ITR/DFP) e histórico de proventos por empresa
 - [ ] Painel web com o histórico

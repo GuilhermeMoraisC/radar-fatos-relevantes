@@ -81,6 +81,15 @@ def test_resumo_fora_do_formato_vira_erro(zip_ipe, config):
     assert resultado.erros == 1 and "fora do formato" in resultado.mensagens_erro[0]
 
 
+def test_falhou_tudo_so_quando_nenhum_documento_deu_certo():
+    from radar.pipeline import ResultadoExecucao
+
+    assert ResultadoExecucao(erros=3).falhou_tudo
+    assert not ResultadoExecucao(erros=1, resumidos=2).falhou_tudo
+    assert not ResultadoExecucao(erros=1, descartados=1).falhou_tudo
+    assert not ResultadoExecucao().falhou_tudo  # dia sem documentos não é falha
+
+
 def test_extrair_json_tolera_markdown():
     assert extrair_json('```json\n{"a": 1}\n```') == {"a": 1}
     assert extrair_json('Claro! {"a": 2} espero ter ajudado') == {"a": 2}

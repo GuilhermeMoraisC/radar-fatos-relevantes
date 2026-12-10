@@ -25,6 +25,15 @@ class ResultadoExecucao:
     erros: int = 0
     mensagens_erro: list[str] = field(default_factory=list)
 
+    @property
+    def falhou_tudo(self) -> bool:
+        """Houve erros e nenhum documento foi processado com sucesso.
+
+        Indica problema no provedor (chave inválida, modelo aposentado, cota),
+        e não num documento isolado, que seria tentado de novo na próxima execução.
+        """
+        return self.erros > 0 and self.resumidos == 0 and self.descartados == 0
+
 
 def processar(
     documentos: list[DocumentoCVM],

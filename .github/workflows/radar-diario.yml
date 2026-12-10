@@ -1,0 +1,91 @@
+name: radar diário
+
+# Roda o radar todo dia útil e guarda o histórico (SQLite) e os relatórios
+# no branch "dados", para que a próxima execução saiba o que já foi resumido.
+on:
+  schedule:
+    - cron: "0 22 * * 1-5"   # 22:00 UTC = 19:00 em Brasília, de segunda a sexta
+  workflow_dispatch:          # botão "Run workflow" na aba Actions
+    inputs:
+      dias:
+        description: "Olhar documentos dos últimos N dias"
+        default: "3"
+
+permissions:
+  contents: write             # para dar push no branch "dados"
+
+concurrency:
+  group: radar-diario         # nunca duas execuções escrevendo no histórico ao mesmo tempo
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RADAR_PROVEDOR_TRIAGEM: nenhum      # não há Ollama no runner
+      RADAR_PROVEDOR_RESUMO: gemini
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-flash-latest' }}
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -e .
+
+      - name: Recupera o histórico do branch dados
+        run: |
+          if git fetch --depth=1 origin dados:dados; then
+            git worktree add estado dados
+          else
+            echo "Branch dados ainda não existe: será criado nesta execução."
+            git worktree add --orphan -b dados estado
+          fi
+          mkdir -p data relatorios
+          cp -r estado/data/. data/ 2>/dev/null || true
+          cp -r estado/relatorios/. relatorios/ 2>/dev/null || true
+
+      - name: Executa o radar
+        id: radar
+        run: |
+          set +e
+          # --dias 3 cobre fim de semana e execuções perdidas; o histórico evita resumir duas vezes.
+          python -m radar -v executar --dias "${{ inputs.dias || '3' }}"
+          codigo=$?
+          set -e
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          # 0 = ok; 1 = algum documento falhou (tentado de novo amanhã): só aviso;
+          # 2 = configuração quebrada ou todos os documentos falharam: execução vermelha e e-mail.
+          case "$codigo" in
+            0) ;;
+            1) echo "::warning::Algum documento falhou; será tentado de novo na próxima execução." ;;
+            *) echo "::error::Configuração ou provedor com problema (código $codigo): verifique a chave e o modelo."; exit 1 ;;
+          esac
+
+      - name: Publica o relatório no resumo da execução
+        if: always()
+        run: |
+          relatorio="relatorios/$(date -u +%F).md"
+          if [ -f "$relatorio" ]; then cat "$relatorio" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Salva o histórico no branch dados
+        if: always()
+        run: |
+          mkdir -p estado/data estado/relatorios
+          [ -f data/radar.db ] && cp data/radar.db estado/data/
+          cp -r relatorios/. estado/relatorios/ 2>/dev/null || true
+          cd estado
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nada novo para salvar."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Radar $(date -u +%F)"
+          git push origin dados
