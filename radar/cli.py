@@ -81,6 +81,7 @@ def cmd_executar(args) -> int:
 
     print(
         f"\nResumidos: {resultado.resumidos} | descartados na triagem: {resultado.descartados} | "
+        f"em inglês (pulados): {resultado.em_ingles} | "
         f"já processados: {resultado.ja_processados} | erros: {resultado.erros}"
     )
     for provedor in filter(None, [provedor_triagem, provedor_resumo]):

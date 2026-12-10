@@ -11,6 +11,7 @@ from radar.banco import Banco
 from radar.config import ConfigRadar
 from radar.cvm import DocumentoCVM
 from radar.documentos import DocumentoIndisponivel
+from radar.idioma import parece_ingles
 from radar.llm.base import ErroLLM, ProvedorLLM
 
 log = logging.getLogger("radar")
@@ -22,6 +23,7 @@ class ResultadoExecucao:
     ja_processados: int = 0
     resumidos: int = 0
     descartados: int = 0
+    em_ingles: int = 0
     erros: int = 0
     mensagens_erro: list[str] = field(default_factory=list)
 
@@ -32,7 +34,7 @@ class ResultadoExecucao:
         Indica problema no provedor (chave inválida, modelo aposentado, cota),
         e não num documento isolado, que seria tentado de novo na próxima execução.
         """
-        return self.erros > 0 and self.resumidos == 0 and self.descartados == 0
+        return self.erros > 0 and self.resumidos == self.descartados == self.em_ingles == 0
 
 
 def processar(
@@ -54,6 +56,13 @@ def processar(
         rotulo = f"{doc.ticker} · {doc.categoria} · {doc.assunto[:60]}"
         try:
             texto = obter_texto(doc.link)
+
+            # versão em inglês de um documento que também sai em português: não gasta LLM
+            if parece_ingles(texto):
+                banco.salvar(doc, "descartado", relevante=False, motivo_triagem="versão em inglês")
+                resultado.em_ingles += 1
+                log.info("em inglês   %s", rotulo)
+                continue
 
             triagem = None
             if provedor_triagem is not None and not config.dispensa_triagem(doc.categoria):

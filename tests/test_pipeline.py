@@ -101,3 +101,28 @@ def test_extrair_texto_html_e_vazio():
     assert "Fato relevante" in extrair_texto(b"<html><body><p>Fato relevante: a companhia informa que...</p></body></html>")
     with pytest.raises(DocumentoIndisponivel):
         extrair_texto(b"<html></html>")
+
+
+TEXTO_PT = (
+    "A Companhia comunica aos seus acionistas e ao mercado que o Conselho de Administração "
+    "aprovou o pagamento de juros sobre o capital próprio, que será realizado pela empresa "
+    "com base na posição acionária do dia, e não haverá correção monetária sobre os valores."
+)
+TEXTO_EN = (
+    "The Company hereby informs its shareholders and the market that the Board of Directors "
+    "has approved the payment of interest on equity, which will be made by the company based "
+    "on the shareholding position of the day, and there will be no monetary adjustment."
+)
+
+
+def test_versao_em_ingles_e_pulada_sem_chamar_o_llm(zip_ipe, config, resumo_padrao):
+    banco = Banco(":memory:")
+    resumo = ProvedorFalso(nome="n", modelo="m", respostas={"registrar_resumo": resumo_padrao})
+    textos = {"https://exemplo/111": TEXTO_EN}
+    resultado = processar(
+        _docs(zip_ipe, config), config, banco, resumo, None,
+        obter_texto=lambda link: textos.get(link, TEXTO_PT),
+    )
+    assert resultado.em_ingles == 1 and resultado.resumidos == 2
+    assert resumo.uso.chamadas == 2
+    assert not resultado.falhou_tudo

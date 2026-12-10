@@ -23,7 +23,7 @@ def montar_relatorio(banco: Banco, desde: date, hoje: date | None = None) -> str
         "",
         f"Documentos entregues desde {desde:%d/%m/%Y}: "
         f"{contagem.get('resumido', 0)} resumidos, "
-        f"{contagem.get('descartado', 0)} descartados na triagem, "
+        f"{contagem.get('descartado', 0)} descartados (triagem ou versão em inglês), "
         f"{contagem.get('erro', 0)} com erro.",
         "",
     ]

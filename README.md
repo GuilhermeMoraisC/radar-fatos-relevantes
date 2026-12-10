@@ -66,6 +66,11 @@ Econômico-Financeiros" só entram os releases de resultados (`Press-release`). 
 completos, relatórios de agente fiduciário e de rating ficam de fora. Isso derrubou o pior dia
 do ano de 132 para 27 documentos, o que mantém o radar folgado no plano gratuito do Gemini.
 
+Versões em inglês de documentos que também saem em português são puladas antes de chamar o
+LLM ([`radar/idioma.py`](radar/idioma.py)). O idioma é detectado pelo texto, não pelo
+assunto, porque "Earnings Release - Português" é português e "Earnings 4T25" pode ser o único
+release do dia. Documentos bilíngues e textos curtos demais para julgar são sempre resumidos.
+
 ## Como rodar
 
 Requisitos: Python 3.10+ e, para a triagem local, o [Ollama](https://ollama.com).
