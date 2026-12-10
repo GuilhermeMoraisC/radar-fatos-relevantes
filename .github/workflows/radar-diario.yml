@@ -26,7 +26,7 @@ jobs:
       RADAR_PROVEDOR_TRIAGEM: nenhum      # não há Ollama no runner
       RADAR_PROVEDOR_RESUMO: gemini
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-flash-latest' }}
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-flash-lite-latest' }}
       RADAR_EMAIL_DE: ${{ secrets.RADAR_EMAIL_DE }}
       RADAR_EMAIL_SENHA: ${{ secrets.RADAR_EMAIL_SENHA }}
       RADAR_EMAIL_PARA: ${{ secrets.RADAR_EMAIL_PARA }}

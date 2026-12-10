@@ -33,7 +33,7 @@ def criar_provedor(nome: str, modelo: str | None = None) -> ProvedorLLM:
             raise ErroLLM("Defina GEMINI_API_KEY no .env para usar o Gemini.")
         return ProvedorOpenAICompat(
             nome="gemini",
-            modelo=modelo or env("GEMINI_MODEL", "gemini-flash-latest"),
+            modelo=modelo or env("GEMINI_MODEL", "gemini-flash-lite-latest"),
             base_url=URL_GEMINI,
             api_key=chave,
         )

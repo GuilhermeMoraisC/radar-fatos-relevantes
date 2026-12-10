@@ -112,10 +112,10 @@ e deixe o `.env` assim:
 RADAR_PROVEDOR_TRIAGEM=nenhum      # ou ollama, se tiver o modelo local baixado
 RADAR_PROVEDOR_RESUMO=gemini
 GEMINI_API_KEY=sua-chave
-GEMINI_MODEL=gemini-flash-latest
+GEMINI_MODEL=gemini-flash-lite-latest
 ```
 
-`gemini-flash-latest` sempre aponta para o Flash mais recente. Para comparar provedores de
+`gemini-flash-lite-latest` sempre aponta para o Flash Lite mais recente, o mais rápido e estável no [comparativo](#resultados). Para comparar provedores de
 forma reproduzível, fixe uma versão (ex.: `gemini-3.5-flash`).
 
 ### Problemas comuns
@@ -139,7 +139,7 @@ Para ativar:
 1. No GitHub, vá em **Settings → Secrets and variables → Actions** e crie o secret
    `GEMINI_API_KEY` com a sua chave.
 2. (Opcional) Na aba **Variables**, crie `GEMINI_MODEL` para fixar um modelo. O padrão é
-   `gemini-flash-latest`.
+   `gemini-flash-lite-latest`.
 3. Na aba **Actions**, abra "radar diário" e clique em **Run workflow** para testar.
 
 O histórico (`data/radar.db`) e os relatórios ficam no branch **`dados`**, criado na primeira
