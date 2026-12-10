@@ -1,0 +1,279 @@
+[
+  {
+    "provedor": "gemini:gemini-flash-latest",
+    "ticker": "SBSP3",
+    "assunto": "Nota do CDP Index",
+    "ok": true,
+    "segundos": 306.6311421999999,
+    "tokens_entrada": 1339,
+    "tokens_saida": 391,
+    "numeros_citados": 3,
+    "numeros_conferidos": 3,
+    "impacto": "neutro",
+    "titulo": "Sabesp divulga notas de avaliações do CDP em Mudanças Climáticas e Segurança Hídrica",
+    "erro": null,
+    "resumo": {
+      "titulo": "Sabesp divulga notas de avaliações do CDP em Mudanças Climáticas e Segurança Hídrica",
+      "tipo_evento": "outro",
+      "resumo": "A Sabesp comunicou ao mercado o recebimento de nota A- na avaliação do CDP Climate Change e nota B na avaliação do CDP Water Security. A classificação em Mudanças Climáticas representa uma evolução contínua em relação aos anos anteriores, saindo de C em 2024 e B em 2025. Em Segurança Hídrica, a nota B foi obtida no primeiro ano de reporte da companhia ao questionário em 2026.",
+      "pontos_chave": [
+        "Nota A- obtida no CDP Climate Change (Mudanças Climáticas) em 2026.",
+        "Evolução histórica em Mudanças Climáticas: nota C em 2024, B em 2025 e A- em 2026.",
+        "Nota B alcançada no CDP Water Security (Segurança Hídrica) em seu primeiro ano de reporte (2026).",
+        "Resultados refletem a evolução das práticas de gestão ambiental e da agenda ESG da empresa."
+      ],
+      "proventos": [],
+      "numeros_citados": [
+        "2024",
+        "2025",
+        "2026"
+      ],
+      "impacto": "neutro",
+      "justificativa_impacto": "O anúncio demonstra avanços nas métricas ESG e na governança ambiental da empresa, o que pode favorecer a reputação e a atratividade institucional, mas não traz impactos financeiros imediatos ou alterações na distribuição de proventos aos acionistas."
+    }
+  },
+  {
+    "provedor": "gemini:gemini-flash-lite-latest",
+    "ticker": "SBSP3",
+    "assunto": "Nota do CDP Index",
+    "ok": true,
+    "segundos": 1.8061484000063501,
+    "tokens_entrada": 1339,
+    "tokens_saida": 385,
+    "numeros_citados": 3,
+    "numeros_conferidos": 3,
+    "impacto": "neutro",
+    "titulo": "Sabesp divulga notas A- no CDP Climate Change e B em Segurança Hídrica",
+    "erro": null,
+    "resumo": {
+      "titulo": "Sabesp divulga notas A- no CDP Climate Change e B em Segurança Hídrica",
+      "tipo_evento": "outro",
+      "resumo": "A Sabesp comunicou ao mercado que recebeu nota A- na avaliação do CDP Climate Change (Mudanças Climáticas) em 2026, avançando em relação aos anos anteriores. Além disso, obteve nota B em Segurança Hídrica no seu primeiro ano de reporte ao questionário em 2026. Os resultados refletem o avanço da agenda ESG da companhia.",
+      "pontos_chave": [
+        "Recebimento de nota A- no CDP Climate Change em 2026.",
+        "Evolução na avaliação de Mudanças Climáticas: C em 2024, B em 2025 e A- em 2026.",
+        "Recebimento de nota B no CDP Water Security (Segurança Hídrica) em 2026 no primeiro ano de reporte.",
+        "Reforço da evolução da agenda ESG e do compromisso com a melhoria contínua das práticas ambientais."
+      ],
+      "proventos": [],
+      "numeros_citados": [
+        "nota A- Climate Change 2026",
+        "nota B Water Security 2026",
+        "nota C em 2024",
+        "nota B em 2025"
+      ],
+      "impacto": "neutro",
+      "justificativa_impacto": "O comunicado trata de classificações em avaliações de sustentabilidade (CDP), sem impacto financeiro direto imediato ou anúncio de proventos para o acionista."
+    }
+  },
+  {
+    "provedor": "ollama:phi3",
+    "ticker": "SBSP3",
+    "assunto": "Nota do CDP Index",
+    "ok": false,
+    "segundos": 41.39206579999882,
+    "tokens_entrada": 1620,
+    "tokens_saida": 326,
+    "numeros_citados": 0,
+    "numeros_conferidos": 0,
+    "impacto": null,
+    "titulo": null,
+    "erro": "Resumo fora do formato: 1 validation error for Resumo tipo_evento Input should be 'proventos', 'resultado', 'operacional', 'fusao_aquisicao', 'governanca', 'guidance', 'regulatorio', 'captacao_divida' or 'outro' [type=literal_error, input_value='outros comunicados não ...erados fatos relevantes',",
+    "resumo": null
+  },
+  {
+    "provedor": "gemini:gemini-flash-latest",
+    "ticker": "ITUB4",
+    "assunto": "Letras Financeiras Subordinadas Perpétuas",
+    "ok": false,
+    "segundos": 8.016275300004054,
+    "tokens_entrada": 0,
+    "tokens_saida": 0,
+    "numeros_citados": 0,
+    "numeros_conferidos": 0,
+    "impacto": null,
+    "titulo": null,
+    "erro": "Falha ao chamar gemini (https://generativelanguage.googleapis.com/v1beta/openai/): Error code: 503",
+    "resumo": null
+  },
+  {
+    "provedor": "gemini:gemini-flash-lite-latest",
+    "ticker": "ITUB4",
+    "assunto": "Letras Financeiras Subordinadas Perpétuas",
+    "ok": true,
+    "segundos": 4.6589119999844115,
+    "tokens_entrada": 929,
+    "tokens_saida": 411,
+    "numeros_citados": 5,
+    "numeros_conferidos": 5,
+    "impacto": "neutro",
+    "titulo": "Emissão de Letras Financeiras Subordinadas Perpétuas",
+    "erro": null,
+    "resumo": {
+      "titulo": "Emissão de Letras Financeiras Subordinadas Perpétuas",
+      "tipo_evento": "captacao_divida",
+      "resumo": "O Itaú Unibanco Holding S.A. realizou emissões de Letras Financeiras Subordinadas Perpétuas no montante total de R$ 1,9 bilhão com investidores profissionais. Os títulos contribuirão para o Capital Complementar do Patrimônio de Referência, com impacto estimado de 0,11 ponto percentual no índice de capitalização Nível 1. A operação conta com opção de recompra a partir de 2032, sujeita à autorização do Banco Central do Brasil.",
+      "pontos_chave": [
+        "Emissão de Letras Financeiras Subordinadas Perpétuas no valor de R$ 1,9 bilhão.",
+        "Negociação realizada com investidores profissionais.",
+        "Opção de recompra a partir de 2032 mediante autorização prévia do Banco Central do Brasil.",
+        "Impacto estimado de 0,11 ponto percentual no índice de capitalização Nível 1, calculado sobre a base de capital de 30 de setembro de 2026."
+      ],
+      "proventos": [],
+      "numeros_citados": [
+        "R$ 1,9 bilhão",
+        "2032",
+        "0,11 ponto percentual",
+        "30 de setembro de 2026"
+      ],
+      "impacto": "neutro",
+      "justificativa_impacto": "A captação de dívida por meio de Letras Financeiras reforça o Capital Complementar e o índice de capitalização Nível 1 do banco, sem anúncio direto de proventos para o acionista no curto prazo."
+    }
+  },
+  {
+    "provedor": "ollama:phi3",
+    "ticker": "ITUB4",
+    "assunto": "Letras Financeiras Subordinadas Perpétuas",
+    "ok": true,
+    "segundos": 7.324523700022837,
+    "tokens_entrada": 1129,
+    "tokens_saida": 391,
+    "numeros_citados": 3,
+    "numeros_conferidos": 3,
+    "impacto": "positivo",
+    "titulo": "Itaú Unibanco emissão de Letras Financeiras Subordinadas Perpétuas",
+    "erro": null,
+    "resumo": {
+      "titulo": "Itaú Unibanco emissão de Letras Financeiras Subordinadas Perpétuas",
+      "tipo_evento": "outro",
+      "resumo": "O Itaú Unibanco Holding S.A. (ITUB4) realizou emissões de Letras Financeiras Subordinadas Perpétuas no montante total de R$ 1,9 bilhão, com opção de recompra a partir de 2032, contribuindo para o Capital Complementar do Patrimônio de Referência da Companhia, estimado em 0,11 ponto percentual no seu índice de capitalização Nível 1.",
+      "pontos_chave": [
+        "Emissão de Letras Financeiras Subordinadas Perpétuas no montante total de R$ 1,9 bilhão",
+        "Opção de recompra a partir de 2032",
+        "Contribuição para o Capital Complementar do Patrimônio de Referência da Companhia",
+        "Estimativa de impacto de 0,11 ponto percentual no índice de capitalização Nível 1"
+      ],
+      "proventos": [],
+      "numeros_citados": [],
+      "impacto": "positivo",
+      "justificativa_impacto": "A emissão de Letras Financeiras Subordinadas Perpétuas contribui para o Capital Complementar do Patrimônio de Referência da Companhia, estimado em 0,11 ponto percentual no seu índice de capitalização Nível 1."
+    }
+  },
+  {
+    "provedor": "gemini:gemini-flash-latest",
+    "ticker": "TAEE11",
+    "assunto": "Entrada em operação comercial total do reforço da EATE",
+    "ok": true,
+    "segundos": 158.96882830001414,
+    "tokens_entrada": 1431,
+    "tokens_saida": 548,
+    "numeros_citados": 14,
+    "numeros_conferidos": 14,
+    "impacto": "positivo",
+    "titulo": "Taesa conclui reforços da EATE com acréscimo de R$ 48,9 mi de RAP",
+    "erro": null,
+    "resumo": {
+      "titulo": "Taesa conclui reforços da EATE com acréscimo de R$ 48,9 mi de RAP",
+      "tipo_evento": "operacional",
+      "resumo": "A Taesa anunciou a entrada em operação comercial do último Banco de Capacitores Série da subestação Presidente Dutra, finalizando o conjunto de reforços da EATE. A conclusão integral ocorreu com antecipação de 337 a 515 dias em relação ao cronograma estipulado pela ANEEL. O projeto adiciona uma RAP total de R$ 48,9 milhões no ciclo 2026-2027 à concessão, da qual a Taesa detém 49,98%.",
+      "pontos_chave": [
+        "Operação comercial do BCS de 500 kV na SE Presidente Dutra conclui o pacote de reforços da EATE.",
+        "Energização dos quatro BCS foi finalizada entre 337 e 515 dias antes do prazo regulatório de novembro de 2027.",
+        "Adição de RAP total de R$ 48,9 milhões (ciclo 2026-2027, com PIS/COFINS) para a EATE.",
+        "Taesa detém participação direta de 49,98% na concessão da EATE.",
+        "Valores de RAP têm caráter provisório e estão sujeitos à Revisão Tarifária Periódica em 2029."
+      ],
+      "proventos": [],
+      "numeros_citados": [
+        "R$ 48,9 milhões",
+        "49,98%",
+        "337 e 515 dias",
+        "500 kV",
+        "R$ 10,95 milhões",
+        "R$ 13,85 milhões",
+        "R$ 10,28 milhões",
+        "315 Mvar",
+        "435 Mvar",
+        "279 Mvar"
+      ],
+      "impacto": "positivo",
+      "justificativa_impacto": "A antecipação expressiva da entrega dos ativos em relação ao cronograma regulatório permite o início imediato do recebimento de receita adicional (RAP), aumentando a previsibilidade e geração de caixa da Taesa, o que favorece a distribuição sustentável de dividendos."
+    }
+  },
+  {
+    "provedor": "gemini:gemini-flash-lite-latest",
+    "ticker": "TAEE11",
+    "assunto": "Entrada em operação comercial total do reforço da EATE",
+    "ok": true,
+    "segundos": 4.617129400023259,
+    "tokens_entrada": 1431,
+    "tokens_saida": 526,
+    "numeros_citados": 14,
+    "numeros_conferidos": 14,
+    "impacto": "positivo",
+    "titulo": "Entrada em operacao comercial total do reforco da EATE",
+    "erro": null,
+    "resumo": {
+      "titulo": "Entrada em operacao comercial total do reforco da EATE",
+      "tipo_evento": "operacional",
+      "resumo": "A Taesa comunicou a entrada em operacao comercial do ultimo Banco de Capacitores Serie de 500 kV na Subestacao de Presidente Dutra, completando os reforcos da EATE. A energizacao integral ocorreu com antecedencia em relacao ao prazo regulatorio da ANEEL. A nova Receita Anual Permitida total adicionada e de R$ 48,9 milhoes para o ciclo 2026-2027.",
+      "pontos_chave": [
+        "Entrada em operacao comercial total do reforco da EATE com a energizacao do ultimo BCS em Presidente Dutra.",
+        "Conclusao integral dos reforcos entre 337 e 515 dias antes do prazo regulatorio da ANEEL (novembro de 2027).",
+        "Adicao de uma Receita Anual Permitida total de R$ 48,9 milhoes (ciclo 2026-2027, com PIS/COFINS) para a EATE.",
+        "A Taesa detem participacao direta de 49,98% na concessao da EATE.",
+        "Os valores de RAP possuem carater provisorio e estao sujeitos a Revisao Tarifaria Periodica em 2029."
+      ],
+      "proventos": [],
+      "numeros_citados": [
+        "500 kV",
+        "337 e 515 dias",
+        "R$ 48,9 milhões",
+        "49,98%",
+        "315",
+        "R$ 10,95 milhões",
+        "435",
+        "R$ 13,85 milhões",
+        "279",
+        "R$ 10,28 milhões"
+      ],
+      "impacto": "positivo",
+      "justificativa_impacto": "A entrada em operacao de novos ativos com antecedencia e a geracao de nova Receita Anual Permitida ampliam a capacidade de geracao de caixa da companhia, beneficiando a geracao de valor de longo prazo para os acionistas."
+    }
+  },
+  {
+    "provedor": "ollama:phi3",
+    "ticker": "TAEE11",
+    "assunto": "Entrada em operação comercial total do reforço da EATE",
+    "ok": true,
+    "segundos": 8.287485900014872,
+    "tokens_entrada": 1736,
+    "tokens_saida": 424,
+    "numeros_citados": 6,
+    "numeros_conferidos": 6,
+    "impacto": "positivo",
+    "titulo": "TAEEA: Entrada em operação do reforço da EATE",
+    "erro": null,
+    "resumo": {
+      "titulo": "TAEEA: Entrada em operação do reforço da EATE",
+      "tipo_evento": "outro",
+      "resumo": "A Transmissora Aliança de Energia Elétrica S.A. (TAEEA) informou o mercado sobre a conclusão da operação do conjunto de reforços do Banco de Capacitores Série instalado na Subestação de Presidente Dutra, no Maranhão. Essa ação contribui para o reforço da confiabilidade e capacidade de transmissão do Sistema Interligado Nacional (SIN).",
+      "pontos_chave": [
+        "Operação completa do conjunto de reforços do Banco de Capacitores Série.",
+        "Contribui para o reforço da confiabilidade e capacidade de transmissão do SIN.",
+        "RAP total de R$ 48,9 milhões para o ciclo 2026-2027.",
+        "Entrada em operação dos quatro BCS adiciona à EATE.",
+        "A RAP informada é provisória e sujeita à próxima RTP da concessão."
+      ],
+      "proventos": [],
+      "numeros_citados": [
+        "R$ 48,9 milhões",
+        "337 a 515 dias",
+        "novembro de 2027",
+        "2029"
+      ],
+      "impacto": "positivo",
+      "justificativa_impacto": "A entrada em operação dos reforços contribui para o reforço da confiabilidade e capacidade de transmissão do SIN, o que é benéfico para a empresa e seus acionistas."
+    }
+  }
+]

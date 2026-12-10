@@ -8,14 +8,21 @@ from radar.llm.base import ErroLLM, ProvedorLLM
 PROVEDORES = ("anthropic", "gemini", "ollama")
 
 
-def criar_provedor(nome: str) -> ProvedorLLM:
-    nome = (nome or "").strip().lower()
+def criar_provedor(nome: str, modelo: str | None = None) -> ProvedorLLM:
+    """Cria o provedor pelo nome; `modelo` substitui o modelo configurado no .env.
+
+    Também aceita "provedor:modelo" (ex.: "ollama:phi3"), usado no comparativo.
+    """
+    nome = (nome or "").strip()
+    if modelo is None and ":" in nome:
+        nome, modelo = nome.split(":", 1)
+    nome = nome.lower()
     if nome == "anthropic":
         from radar.llm.anthropic_provider import ProvedorAnthropic
 
         return ProvedorAnthropic(
             nome="anthropic",
-            modelo=env("ANTHROPIC_MODEL", "claude-haiku-5-5"),
+            modelo=modelo or env("ANTHROPIC_MODEL", "claude-haiku-5-5"),
             api_key=env("ANTHROPIC_API_KEY", ""),
         )
     if nome == "gemini":
@@ -26,7 +33,7 @@ def criar_provedor(nome: str) -> ProvedorLLM:
             raise ErroLLM("Defina GEMINI_API_KEY no .env para usar o Gemini.")
         return ProvedorOpenAICompat(
             nome="gemini",
-            modelo=env("GEMINI_MODEL", "gemini-flash-latest"),
+            modelo=modelo or env("GEMINI_MODEL", "gemini-flash-latest"),
             base_url=URL_GEMINI,
             api_key=chave,
         )
@@ -35,7 +42,7 @@ def criar_provedor(nome: str) -> ProvedorLLM:
 
         return ProvedorOpenAICompat(
             nome="ollama",
-            modelo=env("OLLAMA_MODEL", "qwen2.5:7b"),
+            modelo=modelo or env("OLLAMA_MODEL", "qwen2.5:7b"),
             base_url=env("OLLAMA_URL", "http://localhost:11434/v1"),
             api_key="ollama",
         )

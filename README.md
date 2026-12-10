@@ -151,6 +151,46 @@ modelo aposentado, cota estourada), a execução fica vermelha e o GitHub avisa 
 Códigos de saída de `python -m radar executar`: **0** tudo certo, **1** algum documento
 falhou, **2** configuração inválida ou nenhum documento processado com sucesso.
 
+## Relatório por e-mail
+
+Com `--email`, o relatório é enviado por SMTP (Gmail por padrão), em HTML e em texto puro:
+
+```bash
+python -m radar executar --dias 3 --email
+```
+
+O e-mail só sai quando a execução **resumiu algo novo**: como o relatório cobre vários dias,
+mandar sempre repetiria documentos já vistos. Configure no `.env`:
+
+```ini
+RADAR_EMAIL_DE=voce@gmail.com
+RADAR_EMAIL_SENHA=xxxx xxxx xxxx xxxx   # senha de app, não a senha da conta
+RADAR_EMAIL_PARA=voce@gmail.com         # opcional; aceita vários, separados por vírgula
+```
+
+A senha de app é gerada em [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)
+(exige verificação em duas etapas). No GitHub Actions, crie os mesmos três nomes como
+**secrets**: com `RADAR_EMAIL_DE` definido, o workflow diário passa a enviar o e-mail sozinho.
+Se o envio falhar, a execução fica vermelha.
+
+## Comparativo entre provedores
+
+O comando `comparar` resume os mesmos documentos em vários modelos e mede cada um. Nada é
+gravado no histórico do radar.
+
+```bash
+python -m radar comparar --desde 2026-12-02 --ate 2026-12-08 \
+    --provedores gemini:gemini-flash-latest,gemini:gemini-flash-lite-latest,ollama:phi3 --pausa 4
+```
+
+- **Formato válido:** a resposta passou na validação do schema (Pydantic).
+- **Números conferidos:** dos números que o modelo citou (valores, datas, proventos), quantos
+  aparecem de fato no documento original. É um indicador automático de alucinação.
+- **Tempo e tokens:** latência por documento e tokens de entrada/saída, base para estimar custo.
+
+A tabela vai para `resultados/comparativo-AAAA-MM-DD.md` e as respostas completas para o
+`.json` ao lado, para comparar a qualidade dos textos lado a lado.
+
 ## Testes
 
 ```bash
@@ -164,7 +204,7 @@ GitHub Actions roda a suíte a cada push.
 
 ```
 radar/
-├── cli.py               # comandos: executar, relatorio, buscar-empresa, testar-llm
+├── cli.py               # comandos: executar, relatorio, comparar, buscar-empresa, testar-llm
 ├── cvm.py               # download e leitura do IPE (Dados Abertos CVM)
 ├── documentos.py        # download do PDF e extração de texto
 ├── pipeline.py          # orquestra triagem → resumo → histórico
@@ -172,6 +212,8 @@ radar/
 ├── modelos.py           # schemas JSON e validação Pydantic
 ├── banco.py             # histórico em SQLite
 ├── relatorio.py         # relatório em Markdown
+├── email_relatorio.py   # envio do relatório por e-mail (SMTP)
+├── comparativo.py       # comparativo entre provedores
 └── llm/
     ├── base.py              # interface comum e contagem de tokens
     ├── anthropic_provider.py# Claude (tool use)
@@ -181,13 +223,38 @@ radar/
 
 ## Resultados
 
-> Em construção: comparação de qualidade, custo e tempo entre Claude, Gemini e o modelo
-> local, medida sobre os mesmos documentos.
+Primeira rodada (10/12/2026), sobre os 3 comunicados entregues entre 02 e 08/12/2026
+(SBSP3, ITUB4, TAEE11), só com provedores gratuitos. Detalhes e respostas completas em
+[`resultados/`](resultados/comparativo-2026-12-10.md).
+
+| Modelo | Formato válido | Números conferidos | Tempo/doc | Tokens (entrada/saída) | Custo |
+|---|---|---|---|---|---|
+| `gemini-flash-latest` | 2/3 | 17/17 | 157,9 s | 2.770 / 939 | grátis |
+| `gemini-flash-lite-latest` | **3/3** | 22/22 | **3,7 s** | 3.699 / 1.322 | grátis |
+| `phi3` (Ollama, local) | 2/3 | 9/9 | 19,0 s | 4.485 / 1.141 | grátis |
+
+O que deu para observar:
+
+- **Nenhum número inventado**: todos os números citados pelos três modelos aparecem no
+  documento original. Os documentos eram curtos; o teste fica mais exigente em fatos
+  relevantes longos, com tabelas de proventos.
+- **O Flash Lite foi o melhor custo-benefício**: acertou o formato em todos e foi ~40× mais
+  rápido que o Flash, cuja latência veio alta por instabilidade do serviço (um erro 503 e
+  chamadas de até 5 minutos). Os títulos do Flash, porém, foram os mais informativos
+  (ex.: "Taesa conclui reforços da EATE com acréscimo de R$ 48,9 mi de RAP").
+- **O phi3 local fica fora do schema às vezes**: inventou um `tipo_evento` fora da lista
+  permitida, o que a validação com Pydantic barrou. Serve para triagem, não para o resumo.
+- **Impacto divergiu em um caso** (ITUB4: "neutro" no Flash Lite, "positivo" no phi3), o que
+  mostra que a avaliação de impacto é a parte mais subjetiva do resumo.
+
+Amostra pequena: a ideia é repetir a rodada com mais documentos e com o Claude.
 
 ## Próximos passos
 
-- [ ] Comparativo entre provedores (qualidade, custo e latência) sobre um conjunto fixo de documentos
-- [ ] Envio do relatório por e-mail ou Telegram
+- [x] Comparativo entre provedores (qualidade, custo e latência) sobre um conjunto fixo de documentos
+- [x] Envio do relatório por e-mail
+- [ ] Incluir o Claude no comparativo (exige créditos na API)
+- [ ] Envio por Telegram
 - [x] Agendamento diário (GitHub Actions)
 - [ ] OCR para PDFs escaneados
 - [ ] Incluir releases de resultado (ITR/DFP) e histórico de proventos por empresa

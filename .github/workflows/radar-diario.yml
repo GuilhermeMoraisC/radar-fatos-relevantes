@@ -27,6 +27,9 @@ jobs:
       RADAR_PROVEDOR_RESUMO: gemini
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-flash-latest' }}
+      RADAR_EMAIL_DE: ${{ secrets.RADAR_EMAIL_DE }}
+      RADAR_EMAIL_SENHA: ${{ secrets.RADAR_EMAIL_SENHA }}
+      RADAR_EMAIL_PARA: ${{ secrets.RADAR_EMAIL_PARA }}
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +58,10 @@ jobs:
         run: |
           set +e
           # --dias 3 cobre fim de semana e execuções perdidas; o histórico evita resumir duas vezes.
-          python -m radar -v executar --dias "${{ inputs.dias || '3' }}"
+          # Com os secrets RADAR_EMAIL_* definidos, o relatório também vai por e-mail.
+          email=""
+          if [ -n "$RADAR_EMAIL_DE" ]; then email="--email"; fi
+          python -m radar -v executar --dias "${{ inputs.dias || '3' }}" $email
           codigo=$?
           set -e
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"

@@ -93,8 +93,22 @@ def cmd_executar(args) -> int:
     for msg in resultado.mensagens_erro[:10]:
         print(f"  ! {msg}", file=sys.stderr)
 
-    caminho = salvar_relatorio(montar_relatorio(banco, desde))
+    conteudo = montar_relatorio(banco, desde)
+    caminho = salvar_relatorio(conteudo)
     print(f"\nRelatório salvo em {caminho}")
+
+    if args.email:
+        from radar.email_relatorio import ErroEmail, deve_enviar, enviar_relatorio
+
+        if deve_enviar(resultado):
+            try:
+                para = enviar_relatorio(conteudo, f"Radar de fatos relevantes — {date.today():%d/%m/%Y}")
+                print(f"E-mail enviado para {', '.join(para)}")
+            except ErroEmail as exc:
+                print(f"Erro ao enviar e-mail: {exc}", file=sys.stderr)
+                return 2
+        else:
+            print("Nada novo para mandar por e-mail hoje.")
     # 0 = tudo certo | 1 = algum documento falhou | 2 = falhou tudo (provável problema no provedor)
     if resultado.falhou_tudo:
         print("Nenhum documento foi processado: verifique a chave e o modelo do provedor.", file=sys.stderr)
@@ -109,6 +123,40 @@ def cmd_relatorio(args) -> int:
     print(conteudo)
     if args.salvar:
         print(f"\nSalvo em {salvar_relatorio(conteudo)}", file=sys.stderr)
+    return 0
+
+
+def cmd_comparar(args) -> int:
+    from radar import comparativo
+    from radar.documentos import obter_texto
+
+    try:
+        provedores = [criar_provedor(nome) for nome in args.provedores.split(",") if nome.strip()]
+    except ErroLLM as exc:
+        print(f"Erro de configuração: {exc}", file=sys.stderr)
+        return 2
+
+    desde = _desde(args)
+    ate = date.fromisoformat(args.ate) if args.ate else date.today()
+    documentos = [
+        d for d in cvm.filtrar_documentos(_linhas_ipe(desde), carregar_config(), desde) if d.data_entrega <= ate
+    ]
+    if args.limite:
+        documentos = documentos[-args.limite :]
+    print(f"{len(documentos)} documento(s) de {desde:%d/%m/%Y} a {ate:%d/%m/%Y} × {len(provedores)} provedor(es).")
+
+    def progresso(ex):
+        situacao = "ok " if ex.ok else "erro"
+        print(f"  {situacao} {ex.provedor:32} {ex.ticker:7} {ex.segundos:5.1f}s  {ex.erro or ''}")
+
+    execucoes = comparativo.comparar(
+        documentos, provedores, obter_texto,
+        max_caracteres=int(env("RADAR_MAX_CARACTERES", "200000")),
+        pausa=args.pausa, ao_terminar=progresso,
+    )
+    md, bruto = comparativo.salvar(execucoes)
+    print("\n" + md.read_text(encoding="utf-8"))
+    print(f"Tabela salva em {md}\nRespostas completas em {bruto}")
     return 0
 
 
@@ -155,8 +203,21 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--limite", type=int, help="processa no máximo N documentos (os mais recentes)")
             p.add_argument("--triagem", help="anthropic | gemini | ollama | nenhum")
             p.add_argument("--resumo", help="anthropic | gemini | ollama")
+            p.add_argument("--email", action="store_true", help="envia o relatório por e-mail (veja RADAR_EMAIL_* no .env)")
         else:
             p.add_argument("--salvar", action="store_true", help="salva também em relatorios/")
+
+    p = sub.add_parser("comparar", help="compara provedores resumindo os mesmos documentos")
+    p.add_argument(
+        "--provedores", required=True,
+        help="lista separada por vírgula, ex.: gemini:gemini-flash-latest,ollama:phi3",
+    )
+    p.add_argument("--dias", type=int, default=7, help="olhar documentos dos últimos N dias (padrão 7)")
+    p.add_argument("--desde", help="data inicial AAAA-MM-DD (substitui --dias)")
+    p.add_argument("--ate", help="data final AAAA-MM-DD, para fixar o conjunto de documentos")
+    p.add_argument("--limite", type=int, help="usa no máximo N documentos (os mais recentes)")
+    p.add_argument("--pausa", type=float, default=0.0, help="segundos entre chamadas (limite do plano gratuito)")
+    p.set_defaults(func=cmd_comparar)
 
     p = sub.add_parser("testar-llm", help="faz uma chamada de teste a um provedor")
     p.add_argument("--provedor", required=True, help="anthropic | gemini | ollama")
