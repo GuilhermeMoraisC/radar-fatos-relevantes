@@ -178,9 +178,18 @@ forma reproduzível, fixe uma versão (ex.: `gemini-3.5-flash`).
 ## Execução diária (GitHub Actions)
 
 O workflow [`radar-diario.yml`](.github/workflows/radar-diario.yml) roda o radar de segunda
-a sexta às 19h (horário de Brasília), com o Gemini no resumo e sem triagem (o runner não
-tem Ollama). Ele olha os últimos 3 dias, então fim de semana e execuções perdidas são
-cobertos, e o histórico evita resumir o mesmo documento duas vezes.
+a sexta por volta das 19h17 (horário de Brasília), com o Gemini no resumo e sem triagem (o
+runner não tem Ollama). O horário fica fora da hora cheia porque o GitHub atrasa ou descarta
+primeiro os agendamentos marcados em hh:00, e mesmo assim não garante horário exato.
+
+A janela é diferente em cada radar, e o histórico evita resumir o mesmo documento duas vezes:
+
+- **Ações: 14 dias.** A CVM atualiza o arquivo do IPE **uma vez por semana**, em lote (em
+  dezembro de 2026, o arquivo de domingo, 06/12, trazia documentos até 05/12). Com uma janela
+  curta, os documentos do começo da semana ficariam de fora quando o lote chegasse. Na prática,
+  o e-mail de ações vem com volume logo depois da atualização semanal.
+- **FIIs: 3 dias.** O Fundos.NET é em tempo real; 3 dias cobrem fim de semana e execuções
+  perdidas.
 
 Para ativar:
 

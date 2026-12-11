@@ -4,12 +4,14 @@ name: radar diário
 # no branch "dados", para que a próxima execução saiba o que já foi resumido.
 on:
   schedule:
-    - cron: "0 22 * * 1-5"   # 22:00 UTC = 19:00 em Brasília, de segunda a sexta
+    # 22:17 UTC = 19:17 em Brasília, de segunda a sexta. Fora da hora cheia de propósito:
+    # o GitHub atrasa ou descarta primeiro os agendamentos marcados em hh:00.
+    - cron: "17 22 * * 1-5"
   workflow_dispatch:          # botão "Run workflow" na aba Actions
     inputs:
       dias:
-        description: "Olhar documentos dos últimos N dias"
-        default: "3"
+        description: "Olhar documentos dos últimos N dias (vazio = 14 para ações, 3 para FIIs)"
+        default: ""
 
 permissions:
   contents: write             # para dar push no branch "dados"
@@ -57,11 +59,12 @@ jobs:
         id: radar
         run: |
           set +e
-          # --dias 3 cobre fim de semana e execuções perdidas; o histórico evita resumir duas vezes.
+          # A CVM atualiza o arquivo do IPE uma vez por semana, em lote: 14 dias garantem que o
+          # lote inteiro entre, mesmo com uma semana de atraso. O histórico evita resumir duas vezes.
           # Com os secrets RADAR_EMAIL_* definidos, o relatório também vai por e-mail.
           email=""
           if [ -n "$RADAR_EMAIL_DE" ]; then email="--email"; fi
-          python -m radar -v executar --dias "${{ inputs.dias || '3' }}" $email
+          python -m radar -v executar --dias "${{ inputs.dias || '14' }}" $email
           codigo=$?
           set -e
           echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
@@ -75,7 +78,8 @@ jobs:
 
       - name: Executa o radar de FIIs
         id: radar_fii
-        # roda mesmo se o de ações falhar; em sequência, para não disputar a cota do Gemini
+        # Roda mesmo se o de ações falhar; em sequência, para não disputar a cota do Gemini.
+        # O Fundos.NET é em tempo real: 3 dias cobrem fim de semana e execuções perdidas.
         if: always()
         run: |
           set +e
