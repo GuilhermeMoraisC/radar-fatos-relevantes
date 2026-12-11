@@ -280,7 +280,4 @@ Projeto de estudo. Os resumos são gerados automaticamente a partir de documento
 da CVM e podem conter erros: confira sempre o documento original. Não é recomendação de
 investimento.
 
----
 
-Feito por **Guilherme Morais Custódio**, Analista de Sistemas e estudante de ADS, com
-interesse em engenharia de LLMs e mercado de capitais.
