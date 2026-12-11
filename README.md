@@ -210,6 +210,38 @@ modelo aposentado, cota estourada), a execução fica vermelha e o GitHub avisa 
 Códigos de saída de `python -m radar executar`: **0** tudo certo, **1** algum documento
 falhou, **2** configuração inválida ou nenhum documento processado com sucesso.
 
+### Disparo pelo cron-job.org
+
+O agendamento do próprio GitHub é "melhor esforço": neste repositório, ele não disparou nem
+uma vez nos primeiros dias. Por isso o relógio de verdade é o [cron-job.org](https://cron-job.org)
+(gratuito), que às 9h30 chama a API do GitHub e dispara o workflow como se fosse o botão
+**Run workflow**. O agendamento do GitHub continua no arquivo como reserva. Se os dois
+dispararem no mesmo dia, o segundo não acha nada novo e não manda e-mail repetido.
+
+1. **Token no GitHub:** em *Settings → Developer settings → Fine-grained tokens*, crie um
+   token com acesso **só a este repositório** e a permissão **Actions: Read and write**.
+   Anote a data de validade: quando o token vencer, o disparo para de funcionar.
+2. **Job no cron-job.org:**
+   - URL: `https://api.github.com/repos/GuilhermeMoraisC/radar-fatos-relevantes/actions/workflows/radar-diario.yml/dispatches`
+   - Agendamento: crontab `30 9 * * 1-5`, com fuso `America/Sao_Paulo`
+   - Método: **POST** (com GET, a resposta é 404)
+   - Cabeçalhos: `Accept: application/vnd.github+json`, `Authorization: Bearer <token>`,
+     `X-GitHub-Api-Version: 2022-11-28` e `Content-Type: application/json`
+   - Corpo: `{"ref":"main"}`, sem o campo `dias`, para usar a janela padrão de cada radar
+   - Ative "notify me when execution fails"
+3. Use **Test run**: a resposta esperada é **204 No Content**, e uma execução
+   `workflow_dispatch` aparece na aba Actions.
+
+| Resposta | Causa provável |
+|---|---|
+| 204 | Funcionou |
+| 401 | Token inválido ou vencido, ou faltou `Bearer ` antes dele |
+| 403 | O token não tem a permissão Actions: Read and write |
+| 404 | Método GET em vez de POST, URL errada ou token sem acesso a este repositório |
+| 422 | Corpo diferente de `{"ref":"main"}` ou faltou o `Content-Type` |
+
+O token fica só no cron-job.org e no GitHub. Ele nunca vai para o repositório nem para o `.env`.
+
 ## Relatório por e-mail
 
 Com `--email`, o relatório é enviado por SMTP (Gmail por padrão), em HTML e em texto puro:
