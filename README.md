@@ -71,6 +71,40 @@ LLM ([`radar/idioma.py`](radar/idioma.py)). O idioma é detectado pelo texto, n�
 assunto, porque "Earnings Release - Português" é português e "Earnings 4T25" pode ser o único
 release do dia. Documentos bilíngues e textos curtos demais para julgar são sempre resumidos.
 
+## FIIs (radar separado)
+
+Os fundos imobiliários não entram no IPE da CVM: eles publicam no **Fundos.NET** da B3. O
+radar de FIIs usa o mesmo pipeline (resumo, filtro de inglês, histórico e e-mail), mas tudo
+fica separado do radar de ações:
+
+| | Ações | FIIs |
+|---|---|---|
+| Fonte | IPE da CVM ([`radar/cvm.py`](radar/cvm.py)) | Fundos.NET da B3 ([`radar/fundosnet.py`](radar/fundosnet.py)) |
+| Lista | [`config/empresas.yaml`](config/empresas.yaml) | [`config/fiis.yaml`](config/fiis.yaml) |
+| Histórico | `data/radar.db` | `data/radar-fii.db` |
+| Relatórios | `relatorios/AAAA-MM-DD.md` | `relatorios/fii/AAAA-MM-DD.md` |
+| E-mail | "Radar de fatos relevantes — data" | "Radar de FIIs — data" |
+
+```bash
+python -m radar executar --fii --dias 7 --seco   # lista os documentos dos FIIs
+python -m radar executar --fii --dias 7          # resume e gera o relatório
+python -m radar buscar-fii "kinea"               # nome exato de um fundo no Fundos.NET
+```
+
+São 15 FIIs (papel, tijolo e híbrido). Entram fatos relevantes, comunicados, avisos de
+rendimentos e relatórios gerenciais; os informes estruturados (mensal, trimestral e anual)
+ficam de fora. De setembro a novembro de 2026 foram 114 documentos, cerca de 1,8 por dia útil.
+O pior dia é o último dia útil do mês, com um aviso de rendimento curto por fundo.
+
+O Fundos.NET identifica o fundo pelo **nome**, não pelo ticker, então `fiis.yaml` usa o nome
+até "FUNDO". Cuidado com nomes parecidos ("KINEA RENDA IMOBILIARIA" é o KNRI11; "KINEA
+RENDIMENTOS" é o KNCR11) e com fundos que mudam de nome ao trocar de gestor (o HGLG11 hoje é
+"PATRIA LOG"). Os avisos de rendimento vêm em XML, que é convertido em linhas "Campo: valor"
+antes de ir ao LLM.
+
+No GitHub Actions, o radar de FIIs roda logo depois do de ações, no mesmo job, para os dois
+não disputarem a cota do Gemini ao mesmo tempo.
+
 ## Como rodar
 
 Requisitos: Python 3.10+ e, para a triagem local, o [Ollama](https://ollama.com).
@@ -218,7 +252,7 @@ GitHub Actions roda a suíte a cada push.
 
 ```
 radar/
-├── cli.py               # comandos: executar, relatorio, comparar, buscar-empresa, testar-llm
+├── cli.py               # comandos: executar, relatorio, comparar, buscar-empresa, buscar-fii, testar-llm
 ├── cvm.py               # download e leitura do IPE (Dados Abertos CVM)
 ├── documentos.py        # download do PDF e extração de texto
 ├── pipeline.py          # orquestra triagem → resumo → histórico
@@ -228,6 +262,9 @@ radar/
 ├── relatorio.py         # relatório em Markdown
 ├── email_relatorio.py   # envio do relatório por e-mail (SMTP)
 ├── comparativo.py       # comparativo entre provedores
+├── fundosnet.py         # coleta de documentos de FIIs no Fundos.NET (B3)
+├── mercados.py          # ações x FIIs: lista, banco, relatório e prompts de cada radar
+├── idioma.py            # detecta a versão em inglês dos documentos
 └── llm/
     ├── base.py              # interface comum e contagem de tokens
     ├── anthropic_provider.py# Claude (tool use)
@@ -272,6 +309,7 @@ Amostra pequena: a ideia é repetir a rodada com mais documentos e com o Claude.
 - [x] Agendamento diário (GitHub Actions)
 - [ ] OCR para PDFs escaneados
 - [ ] Incluir releases de resultado (ITR/DFP) e histórico de proventos por empresa
+- [x] Radar de FIIs (Fundos.NET), com relatório e e-mail separados
 - [ ] Painel web com o histórico
 
 ## Aviso

@@ -4,6 +4,8 @@ Exemplos:
     python -m radar buscar-empresa "cemig"
     python -m radar executar --dias 3 --seco
     python -m radar executar --dias 7
+    python -m radar executar --fii --dias 3
+    python -m radar buscar-fii "kinea"
     python -m radar relatorio --dias 7
     python -m radar testar-llm --provedor ollama
 """
@@ -19,6 +21,7 @@ from radar import cvm
 from radar.banco import Banco
 from radar.config import carregar_config, carregar_env, env
 from radar.llm import ErroLLM, criar_provedor
+from radar.mercados import ACOES, FII, Mercado
 
 
 def _desde(args) -> date:
@@ -34,6 +37,32 @@ def _linhas_ipe(desde: date) -> list[dict[str, str]]:
         print(f"Baixando IPE {ano} da CVM...", file=sys.stderr)
         linhas += cvm.ler_ipe(cvm.baixar_ipe(ano))
     return linhas
+
+
+def _mercado(args) -> Mercado:
+    return FII if getattr(args, "fii", False) else ACOES
+
+
+def _documentos_monitorados(mercado: Mercado, config, desde: date) -> list:
+    if mercado is FII:
+        from radar import fundosnet
+
+        print("Buscando documentos no Fundos.NET (B3)...", file=sys.stderr)
+        return fundosnet.filtrar_documentos(fundosnet.buscar(desde), config, desde)
+    return cvm.filtrar_documentos(_linhas_ipe(desde), config, desde)
+
+
+def cmd_buscar_fii(args) -> int:
+    from radar import fundosnet
+
+    registros = fundosnet.buscar(date.today() - timedelta(days=args.dias))
+    achados = fundosnet.buscar_fundos(registros, args.termo)
+    if not achados:
+        print("Nenhum fundo encontrado no período (tente --dias maior).")
+        return 1
+    for nome, quantidade in achados:
+        print(f"{nome}  |  {quantidade} documento(s)")
+    return 0
 
 
 def cmd_buscar_empresa(args) -> int:
@@ -52,12 +81,18 @@ def cmd_executar(args) -> int:
     from radar.pipeline import processar
     from radar.relatorio import montar_relatorio, salvar_relatorio
 
-    config = carregar_config()
+    mercado = _mercado(args)
+    config = carregar_config(mercado.arquivo_config)
     desde = _desde(args)
-    documentos = cvm.filtrar_documentos(_linhas_ipe(desde), config, desde)
+    try:
+        documentos = _documentos_monitorados(mercado, config, desde)
+    except Exception as exc:  # fonte fora do ar: a execução não pode seguir
+        print(f"Erro ao buscar documentos: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
     if args.limite:
         documentos = documentos[-args.limite :]
-    print(f"{len(documentos)} documento(s) das empresas monitoradas desde {desde:%d/%m/%Y}.")
+    monitorados = "dos fundos monitorados" if mercado is FII else "das empresas monitoradas"
+    print(f"{len(documentos)} documento(s) {monitorados} desde {desde:%d/%m/%Y}.")
 
     if args.seco:
         for doc in documentos:
@@ -73,10 +108,10 @@ def cmd_executar(args) -> int:
         print(f"Erro de configuração: {exc}", file=sys.stderr)
         return 2
 
-    banco = Banco()
+    banco = Banco(mercado.arquivo_banco)
     resultado = processar(
         documentos, config, banco, provedor_resumo, provedor_triagem, obter_texto,
-        max_caracteres=int(env("RADAR_MAX_CARACTERES", "200000")),
+        max_caracteres=int(env("RADAR_MAX_CARACTERES", "200000")), mercado=mercado,
     )
 
     print(
@@ -94,8 +129,8 @@ def cmd_executar(args) -> int:
     for msg in resultado.mensagens_erro[:10]:
         print(f"  ! {msg}", file=sys.stderr)
 
-    conteudo = montar_relatorio(banco, desde)
-    caminho = salvar_relatorio(conteudo)
+    conteudo = montar_relatorio(banco, desde, titulo=mercado.titulo, rotulo_valor=mercado.rotulo_valor)
+    caminho = salvar_relatorio(conteudo, pasta=mercado.pasta_relatorios)
     print(f"\nRelatório salvo em {caminho}")
 
     if args.email:
@@ -103,7 +138,7 @@ def cmd_executar(args) -> int:
 
         if deve_enviar(resultado):
             try:
-                para = enviar_relatorio(conteudo, f"Radar de fatos relevantes — {date.today():%d/%m/%Y}")
+                para = enviar_relatorio(conteudo, f"{mercado.titulo} — {date.today():%d/%m/%Y}")
                 print(f"E-mail enviado para {', '.join(para)}")
             except ErroEmail as exc:
                 print(f"Erro ao enviar e-mail: {exc}", file=sys.stderr)
@@ -120,10 +155,13 @@ def cmd_executar(args) -> int:
 def cmd_relatorio(args) -> int:
     from radar.relatorio import montar_relatorio, salvar_relatorio
 
-    conteudo = montar_relatorio(Banco(), _desde(args))
+    mercado = _mercado(args)
+    conteudo = montar_relatorio(
+        Banco(mercado.arquivo_banco), _desde(args), titulo=mercado.titulo, rotulo_valor=mercado.rotulo_valor
+    )
     print(conteudo)
     if args.salvar:
-        print(f"\nSalvo em {salvar_relatorio(conteudo)}", file=sys.stderr)
+        print(f"\nSalvo em {salvar_relatorio(conteudo, pasta=mercado.pasta_relatorios)}", file=sys.stderr)
     return 0
 
 
@@ -198,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
         p = sub.add_parser(nome, help=ajuda)
         p.add_argument("--dias", type=int, default=1, help="olhar documentos dos últimos N dias (padrão 1)")
         p.add_argument("--desde", help="data inicial AAAA-MM-DD (substitui --dias)")
+        p.add_argument("--fii", action="store_true", help="radar de FIIs (Fundos.NET, config/fiis.yaml)")
         p.set_defaults(func=func)
         if nome == "executar":
             p.add_argument("--seco", action="store_true", help="só lista os documentos, sem usar LLM")
@@ -207,6 +246,11 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--email", action="store_true", help="envia o relatório por e-mail (veja RADAR_EMAIL_* no .env)")
         else:
             p.add_argument("--salvar", action="store_true", help="salva também em relatorios/")
+
+    p = sub.add_parser("buscar-fii", help="procura o nome exato de um FII no Fundos.NET")
+    p.add_argument("termo")
+    p.add_argument("--dias", type=int, default=45, help="período pesquisado (padrão 45 dias)")
+    p.set_defaults(func=cmd_buscar_fii)
 
     p = sub.add_parser("comparar", help="compara provedores resumindo os mesmos documentos")
     p.add_argument(

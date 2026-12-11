@@ -1,0 +1,46 @@
+# FIIs monitorados (radar separado do de ações: python -m radar executar --fii).
+#
+# Os documentos vêm do Fundos.NET (B3), que identifica o fundo pelo nome, não pelo ticker.
+# "busca" são trechos do nome do fundo como aparece lá (sem diferenciar maiúsculas nem
+# acentos); todos os trechos precisam aparecer. Use o nome até "FUNDO" para não casar com
+# fundos parecidos: "KINEA RENDA IMOBILIARIA" (KNRI11) não é "KINEA RENDIMENTOS" (KNCR11).
+# Para conferir o nome exato:  python -m radar buscar-fii "kinea"
+# Atenção: fundos mudam de nome quando trocam de gestor (HGLG11 virou "PATRIA LOG").
+
+categorias:
+  - Fato Relevante
+  - Comunicado ao Mercado
+  - Aviso aos Cotistas - Estruturado
+  - Relatórios
+
+# Dentro dessas categorias, só estes tipos (categoria fora daqui entra com qualquer tipo)
+tipos:
+  Aviso aos Cotistas - Estruturado:
+    - Rendimentos e Amortizações
+  Relatórios:
+    - Relatório Gerencial
+
+sempre_resumir:
+  - Fato Relevante
+
+fundos:
+  # Papel (recebíveis imobiliários, CRIs)
+  - { ticker: HGCR11, setor: Papel, busca: ["PATRIA RECEBIVEIS IMOBILIARIOS - FUNDO"] }
+  - { ticker: KNHY11, setor: Papel, busca: ["KINEA HIGH YIELD CRI FUNDO"] }
+  - { ticker: MXRF11, setor: Papel, busca: ["MAXI RENDA FUNDO"] }
+  - { ticker: KNSC11, setor: Papel, busca: ["KINEA SECURITIES FUNDO"] }
+  - { ticker: HREC11, setor: Papel, busca: ["HEDGE RECEBIVEIS IMOBILIARIOS FUNDO"] }
+  - { ticker: KNIP11, setor: Papel, busca: ["KINEA INDICES DE PRECOS FUNDO"] }
+
+  # Tijolo (imóveis)
+  - { ticker: TJKB11, setor: Tijolo, busca: ["TJK RENDA IMOBILIARIA FUNDO"] }
+  - { ticker: VILG11, setor: Tijolo, busca: ["VINCI LOGISTICA FUNDO"] }
+  - { ticker: XPLG11, setor: Tijolo, busca: ["XP LOG FUNDO"] }
+  - { ticker: LVBI11, setor: Tijolo, busca: ["FUNDO DE INVESTIMENTO IMOBILIARIO VBI LOGISTICO"] }
+  - { ticker: HGLG11, setor: Tijolo, busca: ["PATRIA LOG - FUNDO"] }
+  - { ticker: BRCO11, setor: Tijolo, busca: ["BRESCO LOGISTICA FUNDO"] }
+  - { ticker: BTLG11, setor: Tijolo, busca: ["BTG PACTUAL LOGISTICA FUNDO"] }
+  - { ticker: KNRI11, setor: Tijolo, busca: ["KINEA RENDA IMOBILIARIA FUNDO"] }
+
+  # Híbrido
+  - { ticker: AZPL11, setor: Híbrido, busca: ["AZ QUEST PANORAMA LOGISTICA FUNDO"] }

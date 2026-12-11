@@ -23,9 +23,11 @@ def baixar_arquivo(link: str) -> bytes:
 
 
 def extrair_texto(conteudo: bytes) -> str:
-    """Extrai texto de PDF; se não for PDF, tenta tratar como HTML/texto."""
+    """Extrai texto de PDF ou XML; senão, tenta tratar como HTML/texto."""
     if conteudo[:5] == b"%PDF-":
         texto = _texto_pdf(conteudo)
+    elif conteudo.lstrip()[:5] == b"<?xml":
+        texto = _texto_xml(conteudo)
     else:
         texto = _texto_html(conteudo.decode("utf-8", errors="ignore"))
     texto = re.sub(r"[ \t]+", " ", texto)
@@ -42,6 +44,34 @@ def _texto_pdf(conteudo: bytes) -> str:
 
     leitor = PdfReader(io.BytesIO(conteudo))
     return "\n".join((pagina.extract_text() or "") for pagina in leitor.pages)
+
+
+def _texto_xml(conteudo: bytes) -> str:
+    """XML estruturado (ex.: aviso de rendimentos de FII) como linhas "Campo: valor".
+
+    Só tirar as tags deixaria valores soltos ("2026-09-30 1.15 2026-10-13"), sem dizer
+    qual é a data-base e qual é o pagamento; os nomes dos campos dão esse contexto ao LLM.
+    """
+    from xml.etree import ElementTree
+
+    try:
+        raiz = ElementTree.fromstring(conteudo)
+    except ElementTree.ParseError:
+        return _texto_html(conteudo.decode("utf-8", errors="ignore"))
+    linhas: list[str] = []
+
+    def visitar(elemento, nivel: int) -> None:
+        valor = (elemento.text or "").strip()
+        filhos = list(elemento)
+        if filhos:
+            linhas.append(f"{'  ' * nivel}{elemento.tag}:")
+            for filho in filhos:
+                visitar(filho, nivel + 1)
+        elif valor:
+            linhas.append(f"{'  ' * nivel}{elemento.tag}: {valor}")
+
+    visitar(raiz, 0)
+    return "\n".join(linhas)
 
 
 def _texto_html(html: str) -> str:

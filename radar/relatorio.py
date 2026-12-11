@@ -13,13 +13,16 @@ from radar.config import PASTA_RELATORIOS
 ICONE_IMPACTO = {"positivo": "🟢", "negativo": "🔴", "neutro": "⚪", "incerto": "🟡"}
 
 
-def montar_relatorio(banco: Banco, desde: date, hoje: date | None = None) -> str:
+def montar_relatorio(
+    banco: Banco, desde: date, hoje: date | None = None,
+    titulo: str = "Radar de fatos relevantes", rotulo_valor: str = "Valor/ação",
+) -> str:
     hoje = hoje or date.today()
     linhas = banco.resumidos_desde(desde)
     contagem = banco.contagem_desde(desde)
 
     partes = [
-        f"# Radar de fatos relevantes — {hoje:%d/%m/%Y}",
+        f"# {titulo} — {hoje:%d/%m/%Y}",
         "",
         f"Documentos entregues desde {desde:%d/%m/%Y}: "
         f"{contagem.get('resumido', 0)} resumidos, "
@@ -37,7 +40,7 @@ def montar_relatorio(banco: Banco, desde: date, hoje: date | None = None) -> str
             proventos.append((linha["ticker"], p))
 
     if proventos:
-        partes += ["## 💰 Proventos anunciados", "", "| Ticker | Tipo | Valor/ação | Data-com | Pagamento |", "|---|---|---|---|---|"]
+        partes += ["## 💰 Proventos anunciados", "", f"| Ticker | Tipo | {rotulo_valor} | Data-com | Pagamento |", "|---|---|---|---|---|"]
         for ticker, p in proventos:
             partes.append(
                 f"| {ticker} | {p.get('tipo') or '-'} | {p.get('valor_por_acao') or '-'} "
@@ -56,7 +59,7 @@ def montar_relatorio(banco: Banco, desde: date, hoje: date | None = None) -> str
             partes.append(f"### {icone} {linha['ticker']} — {resumo['titulo']}")
             partes.append(
                 f"*{linha['categoria']} · {data_entrega:%d/%m/%Y} · "
-                f"[documento na CVM]({linha['link']})*"
+                f"[documento original]({linha['link']})*"
             )
             partes += ["", resumo["resumo"], ""]
             for ponto in resumo.get("pontos_chave", []):

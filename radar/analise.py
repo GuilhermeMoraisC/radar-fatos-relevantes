@@ -6,38 +6,19 @@ from pydantic import ValidationError
 
 from radar.cvm import DocumentoCVM
 from radar.llm.base import ErroLLM, ProvedorLLM
+from radar.mercados import ACOES, Mercado
 from radar.modelos import SCHEMA_RESUMO, SCHEMA_TRIAGEM, Resumo, Triagem
 
 CARACTERES_TRIAGEM = 4000
 
-SISTEMA_TRIAGEM = """Você faz a triagem de documentos que companhias abertas brasileiras entregam à CVM.
-Decida se o documento merece ser resumido para um analista de ações focado em longo prazo e dividendos.
-
-É RELEVANTE: proventos (dividendos, JCP), resultados e prévias, guidance, fusões e aquisições,
-venda de ativos, emissão de dívida ou ações, mudanças regulatórias ou tarifárias, troca de
-CEO/CFO, recompra de ações, disputas judiciais relevantes, mudanças operacionais materiais.
-
-NÃO É RELEVANTE: rotina societária sem efeito econômico (mudança de endereço, convocação
-padrão sem pauta econômica, correção de formulário, calendário de eventos sem novidade,
-participação em conferências).
-
-Na dúvida, marque como relevante."""
-
-SISTEMA_RESUMO = """Você é um analista de ações do mercado brasileiro. Resuma o documento entregue à CVM
-para um investidor de longo prazo focado em dividendos.
-
-Regras:
-- Escreva em português do Brasil, de forma objetiva.
-- Use SOMENTE informações do documento. Nunca invente números, datas ou valores.
-- Copie valores por ação e datas exatamente como aparecem.
-- Se o documento não anunciar proventos, devolva a lista de proventos vazia.
-- Em "impacto", avalie o efeito provável para o acionista; use "incerto" se não der para dizer.
-- Não faça recomendação de compra ou venda."""
+# Mantidos por compatibilidade: os prompts agora ficam em radar/mercados.py
+SISTEMA_TRIAGEM = ACOES.sistema_triagem
+SISTEMA_RESUMO = ACOES.sistema_resumo
 
 
-def _cabecalho(doc: DocumentoCVM) -> str:
+def _cabecalho(doc: DocumentoCVM, mercado: Mercado = ACOES) -> str:
     return (
-        f"Companhia: {doc.companhia} ({doc.ticker})\n"
+        f"{mercado.entidade}: {doc.companhia} ({doc.ticker})\n"
         f"Setor: {doc.setor}\n"
         f"Categoria: {doc.categoria} | Tipo: {doc.tipo} | Espécie: {doc.especie}\n"
         f"Assunto: {doc.assunto}\n"
@@ -45,20 +26,22 @@ def _cabecalho(doc: DocumentoCVM) -> str:
     )
 
 
-def triar(provedor: ProvedorLLM, doc: DocumentoCVM, texto: str) -> Triagem:
-    usuario = f"{_cabecalho(doc)}\nInício do documento:\n{texto[:CARACTERES_TRIAGEM]}"
-    dados = provedor.gerar_json(SISTEMA_TRIAGEM, usuario, SCHEMA_TRIAGEM, "registrar_triagem")
+def triar(provedor: ProvedorLLM, doc: DocumentoCVM, texto: str, mercado: Mercado = ACOES) -> Triagem:
+    usuario = f"{_cabecalho(doc, mercado)}\nInício do documento:\n{texto[:CARACTERES_TRIAGEM]}"
+    dados = provedor.gerar_json(mercado.sistema_triagem, usuario, SCHEMA_TRIAGEM, "registrar_triagem")
     try:
         return Triagem.model_validate(dados)
     except ValidationError as exc:
         raise ErroLLM(f"Triagem fora do formato: {exc}") from exc
 
 
-def resumir(provedor: ProvedorLLM, doc: DocumentoCVM, texto: str, max_caracteres: int) -> Resumo:
+def resumir(
+    provedor: ProvedorLLM, doc: DocumentoCVM, texto: str, max_caracteres: int, mercado: Mercado = ACOES
+) -> Resumo:
     if len(texto) > max_caracteres:
         texto = texto[:max_caracteres] + "\n\n[documento cortado por tamanho]"
-    usuario = f"{_cabecalho(doc)}\nDocumento completo:\n{texto}"
-    dados = provedor.gerar_json(SISTEMA_RESUMO, usuario, SCHEMA_RESUMO, "registrar_resumo")
+    usuario = f"{_cabecalho(doc, mercado)}\nDocumento completo:\n{texto}"
+    dados = provedor.gerar_json(mercado.sistema_resumo, usuario, SCHEMA_RESUMO, "registrar_resumo")
     try:
         return Resumo.model_validate(dados)
     except ValidationError as exc:

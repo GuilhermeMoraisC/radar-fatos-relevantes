@@ -13,6 +13,7 @@ from radar.cvm import DocumentoCVM
 from radar.documentos import DocumentoIndisponivel
 from radar.idioma import parece_ingles
 from radar.llm.base import ErroLLM, ProvedorLLM
+from radar.mercados import ACOES, Mercado
 
 log = logging.getLogger("radar")
 
@@ -45,6 +46,7 @@ def processar(
     provedor_triagem: ProvedorLLM | None,
     obter_texto: Callable[[str], str],
     max_caracteres: int = 200_000,
+    mercado: Mercado = ACOES,
 ) -> ResultadoExecucao:
     resultado = ResultadoExecucao(encontrados=len(documentos))
 
@@ -67,7 +69,7 @@ def processar(
             triagem = None
             if provedor_triagem is not None and not config.dispensa_triagem(doc.categoria):
                 try:
-                    triagem = triar(provedor_triagem, doc, texto)
+                    triagem = triar(provedor_triagem, doc, texto, mercado)
                 except ErroLLM as exc:
                     # se a triagem falhar (ex.: Ollama desligado), na dúvida o documento segue
                     log.warning("triagem falhou, seguindo para o resumo: %s — %s", rotulo, exc)
@@ -80,7 +82,7 @@ def processar(
                     log.info("descartado  %s — %s", rotulo, triagem.motivo)
                     continue
 
-            resumo = resumir(provedor_resumo, doc, texto, max_caracteres)
+            resumo = resumir(provedor_resumo, doc, texto, max_caracteres, mercado)
             banco.salvar(
                 doc, "resumido", relevante=True, tipo_evento=resumo.tipo_evento,
                 motivo_triagem=triagem.motivo if triagem else "triagem dispensada",

@@ -53,7 +53,7 @@ jobs:
           cp -r estado/data/. data/ 2>/dev/null || true
           cp -r estado/relatorios/. relatorios/ 2>/dev/null || true
 
-      - name: Executa o radar
+      - name: Executa o radar de ações
         id: radar
         run: |
           set +e
@@ -73,17 +73,39 @@ jobs:
             *) echo "::error::Configuração ou provedor com problema (código $codigo): verifique a chave e o modelo."; exit 1 ;;
           esac
 
-      - name: Publica o relatório no resumo da execução
+      - name: Executa o radar de FIIs
+        id: radar_fii
+        # roda mesmo se o de ações falhar; em sequência, para não disputar a cota do Gemini
         if: always()
         run: |
-          relatorio="relatorios/$(date -u +%F).md"
-          if [ -f "$relatorio" ]; then cat "$relatorio" >> "$GITHUB_STEP_SUMMARY"; fi
+          set +e
+          email=""
+          if [ -n "$RADAR_EMAIL_DE" ]; then email="--email"; fi
+          python -m radar -v executar --fii --dias "${{ inputs.dias || '3' }}" $email
+          codigo=$?
+          set -e
+          echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+          case "$codigo" in
+            0) ;;
+            1) echo "::warning::Algum documento de FII falhou; será tentado de novo na próxima execução." ;;
+            *) echo "::error::Radar de FIIs com problema (código $codigo): verifique o Fundos.NET, a chave e o modelo."; exit 1 ;;
+          esac
+
+      - name: Publica os relatórios no resumo da execução
+        if: always()
+        run: |
+          for relatorio in "relatorios/$(date -u +%F).md" "relatorios/fii/$(date -u +%F).md"; do
+            if [ -f "$relatorio" ]; then
+              cat "$relatorio" >> "$GITHUB_STEP_SUMMARY"
+              printf '\n\n' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
 
       - name: Salva o histórico no branch dados
         if: always()
         run: |
           mkdir -p estado/data estado/relatorios
-          [ -f data/radar.db ] && cp data/radar.db estado/data/
+          cp data/*.db estado/data/ 2>/dev/null || true
           cp -r relatorios/. estado/relatorios/ 2>/dev/null || true
           cd estado
           git add -A

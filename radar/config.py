@@ -13,6 +13,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 PASTA_DADOS = RAIZ / "data"
 PASTA_RELATORIOS = RAIZ / "relatorios"
 ARQUIVO_EMPRESAS = RAIZ / "config" / "empresas.yaml"
+ARQUIVO_FIIS = RAIZ / "config" / "fiis.yaml"
 
 
 def carregar_env() -> None:
@@ -82,7 +83,7 @@ def carregar_config(caminho: Path = ARQUIVO_EMPRESAS) -> ConfigRadar:
     with open(caminho, encoding="utf-8") as arq:
         dados = yaml.safe_load(arq) or {}
     empresas = []
-    for item in dados.get("empresas", []):
+    for item in dados.get("empresas") or dados.get("fundos") or []:
         busca = item.get("busca") or []
         if isinstance(busca, str):
             busca = [busca]
