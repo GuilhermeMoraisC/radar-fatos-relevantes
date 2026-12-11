@@ -178,9 +178,11 @@ forma reproduzível, fixe uma versão (ex.: `gemini-3.5-flash`).
 ## Execução diária (GitHub Actions)
 
 O workflow [`radar-diario.yml`](.github/workflows/radar-diario.yml) roda o radar de segunda
-a sexta por volta das 19h17 (horário de Brasília), com o Gemini no resumo e sem triagem (o
-runner não tem Ollama). O horário fica fora da hora cheia porque o GitHub atrasa ou descarta
-primeiro os agendamentos marcados em hh:00, e mesmo assim não garante horário exato.
+a sexta por volta das 9h30 (horário de Brasília), com o Gemini no resumo e sem triagem (o
+runner não tem Ollama). De manhã, o radar pega o que foi publicado depois do fechamento do
+dia anterior, quando sai boa parte dos fatos relevantes. O horário fica fora da hora cheia
+porque o GitHub atrasa ou descarta primeiro os agendamentos marcados em hh:00, e mesmo assim
+não garante horário exato.
 
 A janela é diferente em cada radar, e o histórico evita resumir o mesmo documento duas vezes:
 

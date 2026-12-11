@@ -4,9 +4,10 @@ name: radar diário
 # no branch "dados", para que a próxima execução saiba o que já foi resumido.
 on:
   schedule:
-    # 22:17 UTC = 19:17 em Brasília, de segunda a sexta. Fora da hora cheia de propósito:
-    # o GitHub atrasa ou descarta primeiro os agendamentos marcados em hh:00.
-    - cron: "17 22 * * 1-5"
+    # 12:30 UTC = 9:30 em Brasília, de segunda a sexta: pega o que foi publicado depois do
+    # fechamento do dia anterior (muitos fatos relevantes saem à noite). Fora da hora cheia
+    # de propósito: o GitHub atrasa ou descarta primeiro os agendamentos marcados em hh:00.
+    - cron: "30 12 * * 1-5"
   workflow_dispatch:          # botão "Run workflow" na aba Actions
     inputs:
       dias:
