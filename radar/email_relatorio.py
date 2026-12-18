@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 
 from radar.config import env
-from radar.pipeline import ResultadoExecucao
 
 ESTILO = """
 body { font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: #1f2328;
@@ -52,15 +51,6 @@ class ConfigEmail:
             host=env("RADAR_SMTP_HOST", "smtp.gmail.com"),
             porta=int(env("RADAR_SMTP_PORTA", "465")),
         )
-
-
-def deve_enviar(resultado: ResultadoExecucao) -> bool:
-    """Só manda quando esta execução resumiu algo novo.
-
-    O relatório cobre vários dias, então mandar sempre repetiria documentos já vistos.
-    Erros já são avisados pelo GitHub Actions (execução vermelha).
-    """
-    return resultado.resumidos > 0
 
 
 def markdown_para_html(conteudo: str) -> str:

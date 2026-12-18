@@ -8,28 +8,37 @@ from datetime import date
 from pathlib import Path
 
 from radar.banco import Banco
-from radar.config import PASTA_RELATORIOS
+from radar.config import PASTA_RELATORIOS, ConfigRadar
 
 ICONE_IMPACTO = {"positivo": "🟢", "negativo": "🔴", "neutro": "⚪", "incerto": "🟡"}
 
 
-def montar_relatorio(
-    banco: Banco, desde: date, hoje: date | None = None,
-    titulo: str = "Radar de fatos relevantes", rotulo_valor: str = "Valor/ação",
-) -> str:
-    hoje = hoje or date.today()
-    linhas = banco.resumidos_desde(desde)
+def introducao_periodo(banco: Banco, desde: date) -> str:
     contagem = banco.contagem_desde(desde)
-
-    partes = [
-        f"# {titulo} — {hoje:%d/%m/%Y}",
-        "",
+    return (
         f"Documentos entregues desde {desde:%d/%m/%Y}: "
         f"{contagem.get('resumido', 0)} resumidos, "
-        f"{contagem.get('descartado', 0)} descartados (triagem ou versão em inglês), "
-        f"{contagem.get('erro', 0)} com erro.",
-        "",
-    ]
+        f"{contagem.get('descartado', 0)} descartados (triagem, repetidos ou versão em inglês), "
+        f"{contagem.get('erro', 0)} com erro."
+    )
+
+
+def separar(linhas: list, config: ConfigRadar) -> tuple[list, list]:
+    """Divide os resumos em (notícias, resultados) pelas categorias de `resultados` da config."""
+    noticias = [linha for linha in linhas if not config.e_resultado(linha["categoria"])]
+    resultados = [linha for linha in linhas if config.e_resultado(linha["categoria"])]
+    return noticias, resultados
+
+
+def montar_relatorio(
+    linhas: list, titulo: str, hoje: date | None = None,
+    rotulo_valor: str = "Valor/ação", introducao: str = "",
+) -> str:
+    """Relatório em Markdown com os resumos `linhas` (linhas da tabela documentos)."""
+    hoje = hoje or date.today()
+    partes = [f"# {titulo} — {hoje:%d/%m/%Y}", ""]
+    if introducao:
+        partes += [introducao, ""]
 
     proventos = []
     por_setor: dict[str, list] = defaultdict(list)
@@ -56,11 +65,17 @@ def montar_relatorio(
         for linha, resumo in por_setor[setor]:
             icone = ICONE_IMPACTO.get(resumo.get("impacto", "incerto"), "🟡")
             data_entrega = date.fromisoformat(linha["data_entrega"])
+            atualizacao = resumo.get("novidade") == "atualizacao" and resumo.get("o_que_mudou")
+            marca = "🔄 Atualização · " if atualizacao else ""
             partes.append(f"### {icone} {linha['ticker']} — {resumo['titulo']}")
             partes.append(
-                f"*{linha['categoria']} · {data_entrega:%d/%m/%Y} · "
+                f"*{marca}{linha['categoria']} · {data_entrega:%d/%m/%Y} · "
                 f"[documento original]({linha['link']})*"
             )
+            if atualizacao:
+                # assunto já noticiado: só o que mudou, sem repetir o resumo inteiro
+                partes += ["", resumo["o_que_mudou"], ""]
+                continue
             partes += ["", resumo["resumo"], ""]
             for ponto in resumo.get("pontos_chave", []):
                 partes.append(f"- {ponto}")
@@ -72,9 +87,11 @@ def montar_relatorio(
     return "\n".join(partes)
 
 
-def salvar_relatorio(conteudo: str, hoje: date | None = None, pasta: Path = PASTA_RELATORIOS) -> Path:
+def salvar_relatorio(
+    conteudo: str, hoje: date | None = None, pasta: Path = PASTA_RELATORIOS, sufixo: str = ""
+) -> Path:
     hoje = hoje or date.today()
     pasta.mkdir(parents=True, exist_ok=True)
-    destino = pasta / f"{hoje.isoformat()}.md"
+    destino = pasta / f"{hoje.isoformat()}{sufixo}.md"
     destino.write_text(conteudo, encoding="utf-8")
     return destino

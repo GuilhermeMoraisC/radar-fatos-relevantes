@@ -42,6 +42,9 @@ class Resumo(BaseModel):
     numeros_citados: list[str] = Field(default_factory=list)
     impacto: Literal["positivo", "negativo", "neutro", "incerto"] = "incerto"
     justificativa_impacto: str = ""
+    # comparação com os documentos recentes da mesma empresa (ver radar/analise.py)
+    novidade: Literal["novo", "atualizacao", "repeticao"] = "novo"
+    o_que_mudou: str = ""
 
 
 # Schemas escritos à mão (sem $ref) para funcionar igual em todos os provedores.
@@ -89,6 +92,15 @@ SCHEMA_RESUMO = {
         },
         "impacto": {"type": "string", "enum": ["positivo", "negativo", "neutro", "incerto"]},
         "justificativa_impacto": {"type": "string"},
+        "novidade": {
+            "type": "string",
+            "enum": ["novo", "atualizacao", "repeticao"],
+            "description": "Comparando com os documentos recentes da mesma empresa",
+        },
+        "o_que_mudou": {
+            "type": "string",
+            "description": "Se atualizacao: 1 ou 2 frases só com o que é novo. Se repeticao: qual documento repete.",
+        },
     },
-    "required": ["titulo", "tipo_evento", "resumo", "pontos_chave", "proventos", "impacto"],
+    "required": ["titulo", "tipo_evento", "resumo", "pontos_chave", "proventos", "impacto", "novidade"],
 }

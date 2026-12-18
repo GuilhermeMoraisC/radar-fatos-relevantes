@@ -20,6 +20,11 @@ tipos:
   Relatórios:
     - Relatório Gerencial
 
+# Categorias que vão para o e-mail de resultados, separado do e-mail de notícias
+# (Fato Relevante, Comunicado, aviso de rendimento)
+resultados:
+  - Relatórios
+
 sempre_resumir:
   - Fato Relevante
 

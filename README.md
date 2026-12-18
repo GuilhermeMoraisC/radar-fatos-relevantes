@@ -18,13 +18,16 @@ flowchart LR
     B --> C{Já processado?<br/>SQLite}
     C -- sim --> X[ignora]
     C -- não --> D[Baixa o PDF<br/>e extrai o texto]
-    D --> E{Fato Relevante?}
+    D --> R{Mesmo texto já<br/>entregue? 30 dias}
+    R -- sim --> H
+    R -- não --> E{Fato Relevante?}
     E -- sim --> G
     E -- não --> F[Triagem<br/>modelo local · Ollama]
     F -- burocracia --> H[(descartado)]
     F -- relevante --> G[Resumo estruturado<br/>Claude · JSON Schema]
-    G --> I[(histórico)]
-    I --> J[Relatório Markdown<br/>por setor + tabela de proventos]
+    G -- repetição de assunto --> H
+    G -- novo ou atualização --> I[(histórico)]
+    I --> J[E-mails de notícias e de resultados<br/>só com o que é novo]
 ```
 
 **Decisões de projeto**
@@ -42,6 +45,12 @@ flowchart LR
   tentados de novo na próxima execução.
 - **Idempotência.** O histórico em SQLite guarda o protocolo e a versão de cada documento,
   então nada é resumido (nem cobrado) duas vezes. Reapresentações são reprocessadas.
+- **Sem repetição.** Três camadas: o e-mail leva só o que foi resumido naquela execução;
+  um documento com o mesmo texto de outro da mesma empresa nos últimos 30 dias (Fato
+  Relevante repetido como Comunicado, reapresentação) é descartado antes do LLM, por uma
+  impressão digital do texto ([`radar/similaridade.py`](radar/similaridade.py)); e o
+  resumo recebe os resumos recentes da empresa e classifica o documento como **novo**,
+  **atualização** (o e-mail mostra só o que mudou, com 🔄) ou **repetição** (fica fora do e-mail).
 - **Contra alucinação.** O prompt proíbe inventar números e pede valores e datas copiados
   do documento, e o relatório sempre traz o link para o original na CVM.
 - **Cache de prompt.** O prompt de sistema é marcado com `cache_control`, o que barateia
@@ -82,8 +91,9 @@ fica separado do radar de ações:
 | Fonte | IPE da CVM ([`radar/cvm.py`](radar/cvm.py)) | Fundos.NET da B3 ([`radar/fundosnet.py`](radar/fundosnet.py)) |
 | Lista | [`config/empresas.yaml`](config/empresas.yaml) | [`config/fiis.yaml`](config/fiis.yaml) |
 | Histórico | `data/radar.db` | `data/radar-fii.db` |
-| Relatórios | `relatorios/AAAA-MM-DD.md` | `relatorios/fii/AAAA-MM-DD.md` |
-| E-mail | "Radar de fatos relevantes — data" | "Radar de FIIs — data" |
+| Relatórios | `relatorios/AAAA-MM-DD.md` e `AAAA-MM-DD-resultados.md` | o mesmo em `relatorios/fii/` |
+| E-mail de notícias | "Radar de fatos relevantes — Notícias — data" | "Radar de FIIs — Notícias — data" |
+| E-mail de resultados | releases de resultado (Dados Econômico-Financeiros) | relatórios gerenciais |
 
 ```bash
 python -m radar executar --fii --dias 7 --seco   # lista os documentos dos FIIs
@@ -250,8 +260,13 @@ Com `--email`, o relatório é enviado por SMTP (Gmail por padrão), em HTML e e
 python -m radar executar --dias 3 --email
 ```
 
-O e-mail só sai quando a execução **resumiu algo novo**: como o relatório cobre vários dias,
-mandar sempre repetiria documentos já vistos. Configure no `.env`:
+Cada radar manda até dois e-mails: **notícias** (fato relevante, comunicado, avisos) e
+**resultados** (as categorias listadas em `resultados:` no YAML: releases nas ações,
+relatórios gerenciais nos FIIs). Separar os resultados prepara uma análise mais profunda
+dos releases, por setor. O e-mail leva **só o que foi resumido naquela execução** e não sai
+se não houver nada novo; o relatório salvo em `relatorios/` junta tudo o que foi resumido
+no dia. Para ver um período inteiro, use `python -m radar relatorio --dias 7`.
+Configure no `.env`:
 
 ```ini
 RADAR_EMAIL_DE=voce@gmail.com
@@ -308,6 +323,7 @@ radar/
 ├── fundosnet.py         # coleta de documentos de FIIs no Fundos.NET (B3)
 ├── mercados.py          # ações x FIIs: lista, banco, relatório e prompts de cada radar
 ├── idioma.py            # detecta a versão em inglês dos documentos
+├── similaridade.py      # impressão digital do texto para achar documentos reentregues
 └── llm/
     ├── base.py              # interface comum e contagem de tokens
     ├── anthropic_provider.py# Claude (tool use)
@@ -353,6 +369,8 @@ Amostra pequena: a ideia é repetir a rodada com mais documentos e com o Claude.
 - [ ] OCR para PDFs escaneados
 - [ ] Incluir releases de resultado (ITR/DFP) e histórico de proventos por empresa
 - [x] Radar de FIIs (Fundos.NET), com relatório e e-mail separados
+- [x] E-mails separados de notícias e resultados, sem documentos repetidos
+- [ ] Análise de releases por setor (indicadores específicos de bancos, energia, FIIs de papel e tijolo...)
 - [ ] Painel web com o histórico
 
 ## Aviso

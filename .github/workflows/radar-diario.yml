@@ -99,7 +99,9 @@ jobs:
       - name: Publica os relatórios no resumo da execução
         if: always()
         run: |
-          for relatorio in "relatorios/$(date -u +%F).md" "relatorios/fii/$(date -u +%F).md"; do
+          dia=$(date -u +%F)
+          for relatorio in "relatorios/$dia.md" "relatorios/$dia-resultados.md" \
+                           "relatorios/fii/$dia.md" "relatorios/fii/$dia-resultados.md"; do
             if [ -f "$relatorio" ]; then
               cat "$relatorio" >> "$GITHUB_STEP_SUMMARY"
               printf '\n\n' >> "$GITHUB_STEP_SUMMARY"

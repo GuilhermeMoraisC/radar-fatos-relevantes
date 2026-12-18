@@ -79,7 +79,7 @@ def cmd_buscar_empresa(args) -> int:
 def cmd_executar(args) -> int:
     from radar.documentos import obter_texto
     from radar.pipeline import processar
-    from radar.relatorio import montar_relatorio, salvar_relatorio
+    from radar.relatorio import montar_relatorio, salvar_relatorio, separar
 
     mercado = _mercado(args)
     config = carregar_config(mercado.arquivo_config)
@@ -116,6 +116,7 @@ def cmd_executar(args) -> int:
 
     print(
         f"\nResumidos: {resultado.resumidos} | descartados na triagem: {resultado.descartados} | "
+        f"repetidos (mesmo texto): {resultado.duplicados} | repetições de assunto: {resultado.repeticoes} | "
         f"em inglês (pulados): {resultado.em_ingles} | "
         f"já processados: {resultado.ja_processados} | erros: {resultado.erros}"
     )
@@ -129,21 +130,35 @@ def cmd_executar(args) -> int:
     for msg in resultado.mensagens_erro[:10]:
         print(f"  ! {msg}", file=sys.stderr)
 
-    conteudo = montar_relatorio(banco, desde, titulo=mercado.titulo, rotulo_valor=mercado.rotulo_valor)
-    caminho = salvar_relatorio(conteudo, pasta=mercado.pasta_relatorios)
-    print(f"\nRelatório salvo em {caminho}")
+    # Relatório do dia: tudo o que foi resumido hoje (se o radar rodar duas vezes, junta as duas).
+    # E-mail: só o que foi resumido nesta execução, para nada chegar duas vezes.
+    hoje = date.today()
+    secoes = [("", "Notícias"), ("-resultados", "Resultados")]
+    do_dia = separar(banco.resumidos_processados_em(hoje), config)
+    desta_execucao = separar(banco.resumidos_por_protocolo(resultado.protocolos_resumidos), config)
+
+    for (sufixo, nome), linhas in zip(secoes, do_dia):
+        if linhas:
+            conteudo = montar_relatorio(linhas, f"{mercado.titulo} — {nome}", rotulo_valor=mercado.rotulo_valor)
+            print(f"Relatório salvo em {salvar_relatorio(conteudo, pasta=mercado.pasta_relatorios, sufixo=sufixo)}")
 
     if args.email:
-        from radar.email_relatorio import ErroEmail, deve_enviar, enviar_relatorio
+        from radar.email_relatorio import ErroEmail, enviar_relatorio
 
-        if deve_enviar(resultado):
+        enviados = 0
+        for (_, nome), linhas in zip(secoes, desta_execucao):
+            if not linhas:
+                continue
+            titulo = f"{mercado.titulo} — {nome}"
+            conteudo = montar_relatorio(linhas, titulo, rotulo_valor=mercado.rotulo_valor)
             try:
-                para = enviar_relatorio(conteudo, f"{mercado.titulo} — {date.today():%d/%m/%Y}")
-                print(f"E-mail enviado para {', '.join(para)}")
+                para = enviar_relatorio(conteudo, f"{titulo} — {hoje:%d/%m/%Y}")
+                print(f"E-mail de {nome.lower()} enviado para {', '.join(para)}")
+                enviados += 1
             except ErroEmail as exc:
                 print(f"Erro ao enviar e-mail: {exc}", file=sys.stderr)
                 return 2
-        else:
+        if not enviados:
             print("Nada novo para mandar por e-mail hoje.")
     # 0 = tudo certo | 1 = algum documento falhou | 2 = falhou tudo (provável problema no provedor)
     if resultado.falhou_tudo:
@@ -153,11 +168,13 @@ def cmd_executar(args) -> int:
 
 
 def cmd_relatorio(args) -> int:
-    from radar.relatorio import montar_relatorio, salvar_relatorio
+    from radar.relatorio import introducao_periodo, montar_relatorio, salvar_relatorio
 
     mercado = _mercado(args)
+    banco, desde = Banco(mercado.arquivo_banco), _desde(args)
     conteudo = montar_relatorio(
-        Banco(mercado.arquivo_banco), _desde(args), titulo=mercado.titulo, rotulo_valor=mercado.rotulo_valor
+        banco.resumidos_desde(desde), mercado.titulo, rotulo_valor=mercado.rotulo_valor,
+        introducao=introducao_periodo(banco, desde),
     )
     print(conteudo)
     if args.salvar:

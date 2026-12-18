@@ -1,12 +1,4 @@
-from radar.email_relatorio import ConfigEmail, deve_enviar, montar_mensagem
-from radar.pipeline import ResultadoExecucao
-
-
-def test_deve_enviar_so_com_documento_novo():
-    assert deve_enviar(ResultadoExecucao(resumidos=1))
-    assert not deve_enviar(ResultadoExecucao(ja_processados=3))
-    assert not deve_enviar(ResultadoExecucao(descartados=2))
-    assert not deve_enviar(ResultadoExecucao(erros=1))
+from radar.email_relatorio import ConfigEmail, montar_mensagem
 
 
 def test_mensagem_tem_texto_e_html():

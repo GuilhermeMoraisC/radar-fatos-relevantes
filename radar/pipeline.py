@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Callable
 
 from radar.analise import resumir, triar
@@ -14,8 +16,19 @@ from radar.documentos import DocumentoIndisponivel
 from radar.idioma import parece_ingles
 from radar.llm.base import ErroLLM, ProvedorLLM
 from radar.mercados import ACOES, Mercado
+from radar.similaridade import assinatura, semelhanca
 
 log = logging.getLogger("radar")
+
+# Acima disso o texto é o mesmo documento reentregue (Fato Relevante repetido como
+# Comunicado, reapresentação dias depois). Medido nos dados reais: reentregas deram
+# 0,77 a 1,00; avisos mensais de rendimento do mesmo fundo, 0,30 a 0,53.
+LIMIAR_DUPLICADO = 0.7
+MINIMO_SEQUENCIAS = 20  # texto curto demais (PDF escaneado, aviso de uma linha) não é comparado
+JANELA_DUPLICADO_DIAS = 30
+JANELA_CONTEXTO_DIAS = 15  # resumos recentes que o LLM vê para classificar a novidade
+MAXIMO_ANTERIORES = 6  # cobre uma semana movimentada (VALE3 teve 6) sem pesar no Gemini
+CARACTERES_POR_ANTERIOR = 400  # o resumo tem 2 a 4 frases; o título sozinho é pouco
 
 
 @dataclass
@@ -25,7 +38,10 @@ class ResultadoExecucao:
     resumidos: int = 0
     descartados: int = 0
     em_ingles: int = 0
+    duplicados: int = 0
+    repeticoes: int = 0
     erros: int = 0
+    protocolos_resumidos: list[str] = field(default_factory=list)
     mensagens_erro: list[str] = field(default_factory=list)
 
     @property
@@ -35,7 +51,40 @@ class ResultadoExecucao:
         Indica problema no provedor (chave inválida, modelo aposentado, cota),
         e não num documento isolado, que seria tentado de novo na próxima execução.
         """
-        return self.erros > 0 and self.resumidos == self.descartados == self.em_ingles == 0
+        return self.erros > 0 and (
+            self.resumidos == self.descartados == self.em_ingles == self.duplicados == self.repeticoes == 0
+        )
+
+
+def _texto_repetido(banco: Banco, doc: DocumentoCVM, digital: list[int]):
+    """O documento recente da mesma empresa com o mesmo texto, se houver."""
+    if len(digital) < MINIMO_SEQUENCIAS:
+        return None
+    for anterior in banco.recentes_do_ticker(
+        doc.ticker, doc.data_entrega, JANELA_DUPLICADO_DIAS, excluir=doc.protocolo
+    ):
+        if anterior["assinatura"] and semelhanca(digital, json.loads(anterior["assinatura"])) >= LIMIAR_DUPLICADO:
+            return anterior
+    return None
+
+
+def _contexto_anteriores(anteriores: list) -> str:
+    """Texto que o LLM recebe sobre os resumos recentes da mesma empresa ou fundo.
+
+    `anteriores` são linhas da tabela documentos (status 'resumido'), da mais recente para
+    a mais antiga, com as colunas data_entrega, categoria, assunto e resumo_json (JSON com
+    titulo, resumo, pontos_chave, numeros_citados, proventos...).
+    Devolve "" quando não há nada a mostrar.
+    """
+    linhas = []
+    for linha in anteriores[:MAXIMO_ANTERIORES]:
+        resumo = json.loads(linha["resumo_json"] or "{}")
+        texto = (resumo.get("resumo") or "")[:CARACTERES_POR_ANTERIOR]
+        numeros = "; ".join(resumo.get("numeros_citados", [])[:5])
+        entrega = date.fromisoformat(linha["data_entrega"])
+        item = f"- {entrega:%d/%m/%Y} · {linha['categoria']} · {resumo.get('titulo', linha['assunto'])}: {texto}"
+        linhas.append(f"{item} (números: {numeros})" if numeros else item)
+    return "\n".join(linhas)
 
 
 def processar(
@@ -49,6 +98,10 @@ def processar(
     mercado: Mercado = ACOES,
 ) -> ResultadoExecucao:
     resultado = ResultadoExecucao(encontrados=len(documentos))
+
+    # no mesmo dia, o Fato Relevante vem antes: se a empresa repetir o texto num
+    # Comunicado, é o Comunicado que fica de fora
+    documentos = sorted(documentos, key=lambda d: (d.data_entrega, d.categoria != "Fato Relevante"))
 
     for doc in documentos:
         if banco.ja_processado(doc.protocolo, doc.versao):
@@ -66,6 +119,16 @@ def processar(
                 log.info("em inglês   %s", rotulo)
                 continue
 
+            # mesmo texto já entregue pela empresa (outra categoria ou reapresentação)
+            digital = assinatura(texto)
+            anterior = _texto_repetido(banco, doc, digital)
+            if anterior is not None:
+                motivo = f"mesmo texto de {anterior['categoria']} de {anterior['data_entrega']}"
+                banco.salvar(doc, "descartado", relevante=False, motivo_triagem=motivo, assinatura=digital)
+                resultado.duplicados += 1
+                log.info("repetido    %s — %s", rotulo, motivo)
+                continue
+
             triagem = None
             if provedor_triagem is not None and not config.dispensa_triagem(doc.categoria):
                 try:
@@ -77,19 +140,41 @@ def processar(
                     banco.salvar(
                         doc, "descartado", relevante=False, tipo_evento=triagem.tipo_evento,
                         motivo_triagem=triagem.motivo, provedor_triagem=provedor_triagem.rotulo,
+                        assinatura=digital,
                     )
                     resultado.descartados += 1
                     log.info("descartado  %s — %s", rotulo, triagem.motivo)
                     continue
 
-            resumo = resumir(provedor_resumo, doc, texto, max_caracteres, mercado)
+            anteriores = [
+                linha for linha in banco.recentes_do_ticker(
+                    doc.ticker, doc.data_entrega, JANELA_CONTEXTO_DIAS, excluir=doc.protocolo
+                )
+                if linha["status"] == "resumido"
+            ]
+            resumo = resumir(
+                provedor_resumo, doc, texto, max_caracteres, mercado,
+                anteriores=_contexto_anteriores(anteriores),
+            )
+            if resumo.novidade == "repeticao":
+                # guarda o resumo (para conferência), mas fora do relatório e do e-mail
+                banco.salvar(
+                    doc, "descartado", relevante=False, tipo_evento=resumo.tipo_evento,
+                    motivo_triagem=f"repete documento recente: {resumo.o_que_mudou}"[:500],
+                    resumo=resumo.model_dump(), provedor_resumo=provedor_resumo.rotulo, assinatura=digital,
+                )
+                resultado.repeticoes += 1
+                log.info("repetição   %s — %s", rotulo, resumo.o_que_mudou)
+                continue
             banco.salvar(
                 doc, "resumido", relevante=True, tipo_evento=resumo.tipo_evento,
                 motivo_triagem=triagem.motivo if triagem else "triagem dispensada",
                 provedor_triagem=provedor_triagem.rotulo if (triagem and provedor_triagem) else None,
                 resumo=resumo.model_dump(), provedor_resumo=provedor_resumo.rotulo,
+                assinatura=digital,
             )
             resultado.resumidos += 1
+            resultado.protocolos_resumidos.append(doc.protocolo)
             log.info("resumido    %s", rotulo)
 
         except (DocumentoIndisponivel, ErroLLM, OSError) as exc:

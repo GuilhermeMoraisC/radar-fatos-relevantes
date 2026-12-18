@@ -20,6 +20,11 @@ tipos:
   Dados Econômico-Financeiros:
     - Press-release
 
+# Categorias que vão para o e-mail de resultados, separado do e-mail de notícias
+# (Fato Relevante, Comunicado, Aviso). Base para a análise de releases por setor.
+resultados:
+  - Dados Econômico-Financeiros
+
 # Categorias que sempre vão para o resumo, sem passar pela triagem
 sempre_resumir:
   - Fato Relevante

@@ -5,7 +5,7 @@ from radar.banco import Banco
 from radar.documentos import DocumentoIndisponivel, extrair_texto
 from radar.llm.base import ErroLLM, extrair_json
 from radar.pipeline import processar
-from radar.relatorio import montar_relatorio
+from radar.relatorio import introducao_periodo, montar_relatorio
 from tests.conftest import ProvedorFalso
 
 import pytest
@@ -41,7 +41,10 @@ def test_fluxo_completo(zip_ipe, config, resumo_padrao):
     de_novo = processar(_docs(zip_ipe, config), config, banco, resumo, triagem, obter_texto=lambda l: "x" * 100)
     assert de_novo.ja_processados == 3 and resumo.uso.chamadas == 2
 
-    relatorio = montar_relatorio(banco, date(2026, 12, 1), hoje=date(2026, 12, 9))
+    relatorio = montar_relatorio(
+        banco.resumidos_desde(date(2026, 12, 1)), "Radar", hoje=date(2026, 12, 9),
+        introducao=introducao_periodo(banco, date(2026, 12, 1)),
+    )
     assert "## 💰 Proventos anunciados" in relatorio
     assert "| ITUB4 | JCP | R$ 0,20 |" in relatorio
     assert "## Energia" in relatorio and "## Bancos" in relatorio

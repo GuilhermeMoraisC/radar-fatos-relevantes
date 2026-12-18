@@ -56,6 +56,8 @@ class ConfigRadar:
     sempre_resumir: list[str]
     # categoria -> tipos aceitos; categoria ausente aceita qualquer tipo
     tipos: dict[str, list[str]] = field(default_factory=dict)
+    # categorias que vão para o e-mail de resultados (o resto vai para o de notícias)
+    resultados: list[str] = field(default_factory=list)
 
     def empresa_de(self, nome_companhia: str, cnpj_companhia: str) -> Empresa | None:
         for empresa in self.empresas:
@@ -73,6 +75,10 @@ class ConfigRadar:
             if normalizar(cat) == alvo:
                 return normalizar(tipo) in {normalizar(t) for t in aceitos}
         return True
+
+    def e_resultado(self, categoria: str) -> bool:
+        alvo = normalizar(categoria)
+        return any(normalizar(c) == alvo for c in self.resultados)
 
     def dispensa_triagem(self, categoria: str) -> bool:
         alvo = normalizar(categoria)
@@ -100,6 +106,7 @@ def carregar_config(caminho: Path = ARQUIVO_EMPRESAS) -> ConfigRadar:
         categorias=dados.get("categorias", ["Fato Relevante"]),
         sempre_resumir=dados.get("sempre_resumir", ["Fato Relevante"]),
         tipos=dados.get("tipos") or {},
+        resultados=dados.get("resultados") or [],
     )
 
 
