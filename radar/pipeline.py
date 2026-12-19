@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable
 
+from radar import fichas
 from radar.analise import resumir, triar
 from radar.banco import Banco
 from radar.config import ConfigRadar
@@ -127,6 +128,21 @@ def processar(
                 banco.salvar(doc, "descartado", relevante=False, motivo_triagem=motivo, assinatura=digital)
                 resultado.duplicados += 1
                 log.info("repetido    %s — %s", rotulo, motivo)
+                continue
+
+            # relatório gerencial de FII: ficha mensal no roteiro da planilha, sem triagem
+            if mercado.fichas and config.e_resultado(doc.categoria):
+                segmento = fichas.segmento_de(doc.setor)
+                anterior = banco.ficha_anterior(doc.ticker, doc.data_entrega, excluir=doc.protocolo)
+                ficha = fichas.analisar_relatorio(provedor_resumo, doc, texto, max_caracteres, segmento)
+                banco.salvar(
+                    doc, "resumido", relevante=True, tipo_evento="resultado",
+                    motivo_triagem="relatório periódico", resumo=fichas.para_resumo(ficha, segmento, anterior),
+                    provedor_resumo=provedor_resumo.rotulo, assinatura=digital,
+                )
+                resultado.resumidos += 1
+                resultado.protocolos_resumidos.append(doc.protocolo)
+                log.info("ficha       %s", rotulo)
                 continue
 
             triagem = None

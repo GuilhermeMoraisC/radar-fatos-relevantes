@@ -85,6 +85,8 @@ class Mercado:
     rotulo_valor: str  # coluna da tabela de proventos
     sistema_triagem: str
     sistema_resumo: str
+    # relatórios periódicos (categorias de `resultados`) viram ficha em vez de resumo livre
+    fichas: bool = False
 
 
 ACOES = Mercado(
@@ -109,4 +111,5 @@ FII = Mercado(
     rotulo_valor="Valor/cota",
     sistema_triagem=TRIAGEM_FII,
     sistema_resumo=RESUMO_FII,
+    fichas=True,
 )

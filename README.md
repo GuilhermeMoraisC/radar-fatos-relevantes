@@ -106,6 +106,26 @@ rendimentos e relatórios gerenciais; os informes estruturados (mensal, trimestr
 ficam de fora. De setembro a novembro de 2026 foram 114 documentos, cerca de 1,8 por dia útil.
 O pior dia é o último dia útil do mês, com um aviso de rendimento curto por fundo.
 
+### Ficha mensal dos relatórios gerenciais
+
+Os relatórios gerenciais não viram um resumo livre: viram uma **ficha** no roteiro de análise
+de FIIs, com um template para **tijolo** (vacância física e financeira, contratos típicos e
+atípicos, vencimentos, inquilinos, carência...) e outro para **papel** (indexadores, taxa
+média, duration, LTV, garantias, devedores...). O template sai do `setor` em `fiis.yaml`
+(híbrido usa o de tijolo). Tudo fica em [`radar/fichas.py`](radar/fichas.py), em três camadas:
+
+1. **O que sai do relatório.** O LLM responde cada pergunta num JSON fixo; o que o
+   relatório não traz vira "não informado" e fica fora do e-mail.
+2. **O que se calcula com o histórico.** Cada ficha é comparada com a do mês anterior
+   (tabela "este mês × mês anterior") e a sustentabilidade do rendimento é calculada em
+   Python: cobertura (resultado ÷ rendimento), reserva formada ou consumida e por quantos
+   meses a reserva cobre a diferença. Estratégia, gestão e taxas só aparecem quando mudam.
+3. **O que fica com o investidor.** FFO × DY, liquidez e comparação com o IFIX precisam de
+   dados de mercado; risco, oportunidade e conclusão são decisão sua. O LLM só lista riscos
+   e pontos de atenção, sempre com o número.
+
+O primeiro relatório de cada fundo sai sem comparação; a partir do segundo mês, com.
+
 O Fundos.NET identifica o fundo pelo **nome**, não pelo ticker, então `fiis.yaml` usa o nome
 até "FUNDO". Cuidado com nomes parecidos ("KINEA RENDA IMOBILIARIA" é o KNRI11; "KINEA
 RENDIMENTOS" é o KNCR11) e com fundos que mudam de nome ao trocar de gestor (o HGLG11 hoje é
@@ -324,6 +344,7 @@ radar/
 ├── mercados.py          # ações x FIIs: lista, banco, relatório e prompts de cada radar
 ├── idioma.py            # detecta a versão em inglês dos documentos
 ├── similaridade.py      # impressão digital do texto para achar documentos reentregues
+├── fichas.py            # ficha mensal dos FIIs (templates tijolo e papel) a partir do relatório gerencial
 └── llm/
     ├── base.py              # interface comum e contagem de tokens
     ├── anthropic_provider.py# Claude (tool use)
@@ -370,7 +391,9 @@ Amostra pequena: a ideia é repetir a rodada com mais documentos e com o Claude.
 - [ ] Incluir releases de resultado (ITR/DFP) e histórico de proventos por empresa
 - [x] Radar de FIIs (Fundos.NET), com relatório e e-mail separados
 - [x] E-mails separados de notícias e resultados, sem documentos repetidos
-- [ ] Análise de releases por setor (indicadores específicos de bancos, energia, FIIs de papel e tijolo...)
+- [x] Ficha mensal dos relatórios gerenciais de FIIs (tijolo e papel), comparada com o mês anterior
+- [ ] Análise de releases de ações por setor (bancos, energia, saneamento...)
+- [ ] Preço da cota para FFO × DY e liquidez nos FIIs
 - [ ] Painel web com o histórico
 
 ## Aviso

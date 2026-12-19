@@ -18,7 +18,7 @@ URL_GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai/"
 class ProvedorOpenAICompat(ProvedorLLM):
     base_url: str = ""
     api_key: str = "sem-chave"
-    max_tokens: int = 4096
+    max_tokens: int = 8192  # a ficha de FII é maior que um resumo; 4096 cortava o JSON
     temperatura: float = 0.1
 
     def __post_init__(self) -> None:

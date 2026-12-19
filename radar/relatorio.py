@@ -9,6 +9,7 @@ from pathlib import Path
 
 from radar.banco import Banco
 from radar.config import PASTA_RELATORIOS, ConfigRadar
+from radar.fichas import renderizar as renderizar_ficha
 
 ICONE_IMPACTO = {"positivo": "🟢", "negativo": "🔴", "neutro": "⚪", "incerto": "🟡"}
 
@@ -63,6 +64,9 @@ def montar_relatorio(
     for setor in sorted(por_setor):
         partes += [f"## {setor}", ""]
         for linha, resumo in por_setor[setor]:
+            if resumo.get("ficha"):
+                partes += renderizar_ficha(linha, resumo)
+                continue
             icone = ICONE_IMPACTO.get(resumo.get("impacto", "incerto"), "🟡")
             data_entrega = date.fromisoformat(linha["data_entrega"])
             atualizacao = resumo.get("novidade") == "atualizacao" and resumo.get("o_que_mudou")
@@ -83,7 +87,7 @@ def montar_relatorio(
                 partes += ["", f"**Impacto ({resumo.get('impacto')}):** {resumo['justificativa_impacto']}"]
             partes.append("")
 
-    partes += ["---", "Gerado automaticamente a partir de documentos públicos da CVM. Não é recomendação de investimento."]
+    partes += ["---", "Gerado automaticamente a partir de documentos públicos (CVM e B3). Não é recomendação de investimento."]
     return "\n".join(partes)
 
 

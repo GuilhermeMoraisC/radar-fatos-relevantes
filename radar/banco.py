@@ -124,6 +124,17 @@ class Banco:
             (dia.isoformat(),),
         ).fetchall()
 
+    def ficha_anterior(self, ticker: str, antes_de: date, excluir: str = "") -> dict | None:
+        """A ficha mensal mais recente do fundo entregue antes de `antes_de` (radar/fichas.py)."""
+        linha = self.conexao.execute(
+            """SELECT resumo_json FROM documentos
+               WHERE ticker = ? AND protocolo != ? AND status = 'resumido' AND data_entrega < ?
+                 AND resumo_json LIKE '%"ficha":%'
+               ORDER BY data_entrega DESC, processado_em DESC LIMIT 1""",
+            (ticker, excluir, antes_de.isoformat()),
+        ).fetchone()
+        return json.loads(linha["resumo_json"])["ficha"] if linha else None
+
     def recentes_do_ticker(self, ticker: str, ate: date, dias: int, excluir: str = "") -> list[sqlite3.Row]:
         """Documentos da mesma empresa ou fundo entregues nos `dias` anteriores a `ate`."""
         return self.conexao.execute(
