@@ -124,6 +124,12 @@ média, duration, LTV, garantias, devedores...). O template sai do `setor` em `f
    dados de mercado; risco, oportunidade e conclusão são decisão sua. O LLM só lista riscos
    e pontos de atenção, sempre com o número.
 
+**Conferência dos números.** Toda ficha é comparada com o texto do relatório, sem LLM: número que
+não está lá aparece no e-mail com "⚠ não localizado no relatório" (em geral, conta feita pelo
+modelo). Isso garante que o número existe no documento, não que está no campo certo. Para a
+reserva há uma checagem a mais: valor igual à diferença entre rendimento e resultado é o
+movimento do mês, não o saldo, e não entra na conta de quantos meses ela dura.
+
 O primeiro relatório de cada fundo sai sem comparação; a partir do segundo mês, com.
 
 O Fundos.NET identifica o fundo pelo **nome**, não pelo ticker, então `fiis.yaml` usa o nome

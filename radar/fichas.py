@@ -114,6 +114,9 @@ class Ficha(BaseModel):
     pontos_atencao: list[str] = Field(default_factory=list)
     impacto: Literal["positivo", "negativo", "neutro", "incerto"] = "incerto"
     justificativa_impacto: str = ""
+    # preenchidos por conferir(), não pelo LLM
+    nao_localizados: list[str] = Field(default_factory=list)
+    reserva_suspeita: float | None = None
 
     @field_validator("resultado_por_cota", "rendimento_por_cota", "reserva_por_cota", mode="before")
     @classmethod
@@ -140,7 +143,10 @@ def schema_ficha(segmento: str) -> dict:
             "resumo": {"type": "string", "description": "2 a 3 frases com o que mais importa no mês"},
             "resultado_por_cota": {**numero, "description": "Resultado (lucro caixa) por cota no mês, em reais"},
             "rendimento_por_cota": {**numero, "description": "Rendimento distribuído por cota no mês, em reais"},
-            "reserva_por_cota": {**numero, "description": "Saldo acumulado (reserva, resultado não distribuído) por cota, em reais"},
+            "reserva_por_cota": {**numero, "description": (
+                "SALDO acumulado de resultado não distribuído por cota no fim do mês, em reais. "
+                "Não é o valor que entrou ou saiu da reserva no mês"
+            )},
             "motivo_resultado": {"type": "string", "description": "Por que o resultado subiu ou caiu, se o relatório explicar"},
             "perfil": _objeto_texto(PERFIL),
             "indicadores": _objeto_texto(indicadores_de(segmento)),
@@ -163,9 +169,12 @@ ficha mensal do fundo a partir do relatório gerencial, respondendo cada pergunt
 {REGRAS_GERAIS}
 - Responda cada campo de "perfil" e "indicadores" com o dado do relatório, curto e com o número
   (ex.: "4,2%", "CDI + 2,1% a.a.", "62% atípicos"). Se o relatório não trouxer, escreva
-  exatamente "{NAO_INFORMADO}". Não calcule nem estime o que não está escrito.
+  exatamente "{NAO_INFORMADO}". Não calcule nem estime o que não está escrito: não some valores
+  (liste cada um) e, se só houver a ocupação, escreva "ocupação de X%" em vez de deduzir a vacância.
 - "resultado_por_cota", "rendimento_por_cota" e "reserva_por_cota" são números em reais por
   cota (ex.: 1.10). Use null se o relatório não trouxer o valor por cota.
+- "reserva_por_cota" é o SALDO acumulado no fim do mês. Uma linha "(+/-) Reserva" entre o resultado e a
+  distribuição é o movimento do mês, não o saldo: nesse caso, use null.
 - Riscos e pontos de atenção precisam citar o número (ex.: "maior devedor responde por 18% da
   carteira"), nunca só qualificar.
 - Não classifique o fundo como oportunidade, não dê nota de risco nem conclusão de compra ou venda:
@@ -184,9 +193,86 @@ def analisar_relatorio(
     )
     dados = provedor.gerar_json(SISTEMA_FICHA, usuario, schema_ficha(segmento), "registrar_ficha")
     try:
-        return Ficha.model_validate(dados)
+        ficha = Ficha.model_validate(dados)
     except ValidationError as exc:
         raise ErroLLM(f"Ficha fora do formato: {exc}") from exc
+    return conferir(ficha, texto)
+
+
+# ---------------------------------------------------------------- conferência
+
+_NUMERO = r"\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?"
+# na ficha, ignora dígitos colados em letras (HGLG11, G400, 2S26) e captura a unidade
+_NUMERO_FICHA = re.compile(rf"(?<![\w.,])({_NUMERO})(?![\d])\s*(%|mil\b|milh|bilh|mm\b)?", re.IGNORECASE)
+# divisores aceitos: o relatório pode trazer o valor em reais ou em tabela de R$ milhares
+_ESCALAS = {"mil": (1e3,), "milh": (1e6, 1e3), "mm": (1e6, 1e3), "bilh": (1e9, 1e6)}
+
+
+def _valor(numero: str) -> float:
+    if "," in numero or re.fullmatch(r"\d{1,3}(?:\.\d{3})+", numero):
+        numero = numero.replace(".", "").replace(",", ".")
+    return float(numero)
+
+
+def _numeros_ausentes(trecho: str, no_texto: set[float]) -> list[str]:
+    """Números do trecho que não existem no relatório.
+
+    Aceita valor abreviado ("R$ 3,14 bilhões" quando o relatório traz 3.141.592.653) e
+    ignora inteiros até 12 sem unidade (mês, contagem por extenso no original).
+    """
+    ausentes = []
+    for numero, unidade in _NUMERO_FICHA.findall(trecho):
+        valor, unidade = _valor(numero), unidade.lower()
+        if valor in no_texto or (not unidade and valor <= 12 and valor.is_integer()):
+            continue
+        escalas = _ESCALAS.get(unidade, ())
+        casas = len(numero.split(",")[1]) if "," in numero else 0
+        if any(n >= 1000 and round(n / escala, casas) == valor for escala in escalas for n in no_texto):
+            continue
+        ausentes.append(numero)
+    return ausentes
+
+
+def conferir(ficha: Ficha, texto: str) -> Ficha:
+    """Confere a ficha contra o texto do relatório, sem LLM.
+
+    Só garante que o número existe no relatório, não que está no campo certo. Para a reserva
+    há uma checagem a mais: saldo igual à diferença entre rendimento e resultado é, quase
+    sempre, o movimento do mês lido como saldo; nesse caso o valor é retirado.
+    """
+    resultado, rendimento, reserva = (
+        ficha.resultado_por_cota, ficha.rendimento_por_cota, ficha.reserva_por_cota
+    )
+    if None not in (resultado, rendimento, reserva):
+        movimento = abs(rendimento - resultado)
+        if movimento >= 0.005 and abs(abs(reserva) - movimento) < 0.005:
+            ficha.reserva_suspeita, ficha.reserva_por_cota = reserva, None
+
+    no_texto = {_valor(n) for n in re.findall(_NUMERO, texto)}
+    trechos = [
+        ficha.resumo, ficha.motivo_resultado, ficha.justificativa_impacto,
+        *ficha.perfil.values(), *ficha.indicadores.values(),
+        *ficha.comunicados, *ficha.riscos, *ficha.pontos_atencao,
+    ]
+    ausentes = [n for trecho in trechos for n in _numeros_ausentes(trecho, no_texto)]
+    for valor in (resultado, rendimento, reserva):
+        if valor is not None and abs(valor) not in no_texto:
+            ausentes.append(_decimal(valor))
+    ficha.nao_localizados = list(dict.fromkeys(ausentes))
+    return ficha
+
+
+def _decimal(valor: float) -> str:
+    """0.294 -> "0,294"; 1.1 -> "1,10" (no mínimo duas casas)."""
+    inteiro, casas = f"{abs(valor):.4f}".split(".")
+    return f"{inteiro},{casas.rstrip('0').ljust(2, '0')}"
+
+
+def _marcar(trecho: str, nao_localizados: list[str]) -> str:
+    """Acrescenta o aviso ao trecho que cita um número ausente do relatório."""
+    citados = {numero for numero, _ in _NUMERO_FICHA.findall(trecho)}
+    ausentes = [n for n in nao_localizados if n in citados]
+    return f"{trecho} (⚠ não localizado no relatório: {'; '.join(ausentes)})" if ausentes else trecho
 
 
 def para_resumo(ficha: Ficha, segmento: str, anterior: dict | None) -> dict:
@@ -271,37 +357,49 @@ def renderizar(linha, dados: dict) -> list[str]:
     segmento = ficha.get("segmento", "tijolo")
     entrega = date.fromisoformat(linha["data_entrega"])
     icone = {"positivo": "🟢", "negativo": "🔴", "neutro": "⚪"}.get(ficha.get("impacto"), "🟡")
+    ausentes, ausentes_ant = ficha.get("nao_localizados", []), anterior.get("nao_localizados", [])
     mes_anterior = anterior.get("mes_referencia") or "mês anterior"
+
+    def _por_cota(campo: str) -> str:
+        valor = ficha.get(campo)
+        aviso = valor is not None and _decimal(valor) in ausentes
+        return _reais(valor) + (" (⚠ não localizado no relatório)" if aviso else "")
 
     partes = [
         f"### {icone} {linha['ticker']} — {ficha['titulo']}",
         f"*Fundo de {segmento} · {linha['categoria']} · {entrega:%d/%m/%Y} · "
         f"[documento original]({linha['link']})*",
         "",
-        ficha["resumo"],
+        _marcar(ficha["resumo"], ausentes),
         "",
         "**Sustentabilidade do rendimento**",
         "",
-        f"- Resultado por cota: {_reais(ficha.get('resultado_por_cota'))}"
+        f"- Resultado por cota: {_por_cota('resultado_por_cota')}"
         f"{_variacao(ficha.get('resultado_por_cota'), anterior.get('resultado_por_cota'))}",
-        f"- Rendimento por cota: {_reais(ficha.get('rendimento_por_cota'))}"
+        f"- Rendimento por cota: {_por_cota('rendimento_por_cota')}"
         f"{_variacao(ficha.get('rendimento_por_cota'), anterior.get('rendimento_por_cota'))}",
-        f"- Reserva por cota: {_reais(ficha.get('reserva_por_cota'))}"
+        f"- Reserva por cota: {_por_cota('reserva_por_cota')}"
         f"{_variacao(ficha.get('reserva_por_cota'), anterior.get('reserva_por_cota'))}",
     ]
+    if ficha.get("reserva_suspeita") is not None:
+        partes.append(
+            f"- ⚠ O valor lido como reserva ({_reais(ficha['reserva_suspeita'])}) é igual ao movimento do mês, "
+            "então não foi usado como saldo. Confira no relatório."
+        )
     diagnostico = diagnostico_reserva(
         ficha.get("resultado_por_cota"), ficha.get("rendimento_por_cota"), ficha.get("reserva_por_cota")
     )
     if diagnostico:
         partes.append(f"- {diagnostico}")
     if _informado(ficha.get("motivo_resultado")):
-        partes.append(f"- Motivo: {ficha['motivo_resultado']}")
+        partes.append(f"- Motivo: {_marcar(ficha['motivo_resultado'], ausentes)}")
 
     # indicadores: só os que o relatório trouxe, com o mês anterior ao lado
     rotulos = indicadores_de(segmento)
     ind, ind_ant = ficha.get("indicadores", {}), anterior.get("indicadores", {})
     linhas_tabela = [
-        f"| {rotulo.split(' (')[0]} | {ind[chave]} | {ind_ant.get(chave) or '-'} |"
+        f"| {rotulo.split(' (')[0]} | {_marcar(ind[chave], ausentes)} "
+        f"| {_marcar(ind_ant.get(chave) or '-', ausentes_ant)} |"
         for chave, rotulo in rotulos.items()
         if _informado(ind.get(chave))
     ]
@@ -311,7 +409,7 @@ def renderizar(linha, dados: dict) -> list[str]:
     # perfil: no primeiro mês e quando mudar
     perfil, perfil_ant = ficha.get("perfil", {}), anterior.get("perfil", {})
     mudou = [
-        f"- {PERFIL[chave].split(' (')[0]}: {valor}"
+        f"- {PERFIL[chave].split(' (')[0]}: {_marcar(valor, ausentes)}"
         + (f" (antes: {perfil_ant[chave]})" if perfil_ant.get(chave) else "")
         for chave, valor in perfil.items()
         if chave in PERFIL and _informado(valor) and not _mesmo_texto(valor, perfil_ant.get(chave))
@@ -321,6 +419,6 @@ def renderizar(linha, dados: dict) -> list[str]:
 
     for titulo, chave in [("Comunicados", "comunicados"), ("Riscos", "riscos"), ("Pontos de atenção", "pontos_atencao")]:
         if ficha.get(chave):
-            partes += ["", f"**{titulo}**", "", *[f"- {item}" for item in ficha[chave]]]
+            partes += ["", f"**{titulo}**", "", *[f"- {_marcar(item, ausentes)}" for item in ficha[chave]]]
     partes.append("")
     return partes
